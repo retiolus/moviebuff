@@ -17,6 +17,7 @@ from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
 from imports.sources import MOVIE, TV, Entry, Extras, Refused, Source
 from moviebuff.viewings import REVIEW_KEPT, Held
+from moviebuff.year_review import films_seen
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
     TvEpisode,
@@ -36,6 +37,11 @@ WATCHED_CSV = (
     "2023-11-03,Heat,1995,https://boxd.it/b,5,,,2011-02-02\n"
 )
 WATCHLIST_CSV = "Date,Name,Year,Letterboxd URI\n2023-11-02,GoodFellas,1990,https://boxd.it/c\n"
+REWATCHED_CSV = (
+    "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+    "2019-12-02,Heat,1995,https://boxd.it/d,3,,,2019-12-01\n"
+    "2026-03-15,Heat,1995,https://boxd.it/e,4.5,Yes,,2026-03-14\n"
+)
 
 
 def letterboxd_zip(**files):
@@ -1541,6 +1547,45 @@ class ViewingByViewingTests(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.state, ImportItem.APPLIED)
         self.assertEqual(item.outcome, "Logged 2 viewings.")
+
+    def imported(self, diary):
+        job = services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": diary}))
+        matcher = Mock()
+        matcher.match.return_value = Match(movie=self.movie, certain=True)
+        services.scan(job, matcher=matcher)
+        services.apply(job)
+        return job.items.get()
+
+    def test_a_letterboxd_rewatch_is_a_viewing_of_its_own_counted_in_its_year(self):
+        # A title so long the day falls past what a reference holds.
+        for name in ("Heat", "Heat " * 60):
+            with self.subTest(name=name[:10]):
+                Watched.all_viewings.filter(user=self.user).delete()
+                diary = REWATCHED_CSV.replace("Heat", name)
+                item = self.imported(diary)
+                again = self.imported(diary)
+
+                self.assertEqual(
+                    self.days(), [datetime.date(2019, 12, 1), datetime.date(2026, 3, 14)]
+                )
+                self.assertEqual(item.outcome, "Logged 2 viewings.")
+                self.assertEqual(again.state, ImportItem.UNCHANGED)
+                graded = Watched.objects.filter(user=self.user).exclude(rating=None)
+                self.assertEqual(list(graded.values_list("rating", flat=True)), [4.5])
+                self.assertEqual(
+                    [movie for movie, _seen in films_seen(self.user, 2026)], [self.movie]
+                )
+
+    def test_a_viewing_an_older_letterboxd_import_filed_is_not_written_again(self):
+        self.logged(
+            datetime.datetime(2019, 12, 1), source="letterboxd", source_ref="heat::1995", rating=3
+        )
+
+        item = self.imported(REWATCHED_CSV)
+
+        self.assertEqual(self.days(), [datetime.date(2019, 12, 1), datetime.date(2026, 3, 14)])
+        self.assertEqual(item.outcome, "Logged 1 viewing.")
+        self.assertEqual(Watched.objects.exclude(rating=None).get().rating, 3)
 
     def test_the_same_export_read_again_writes_nothing(self):
         services.apply(self.item([["11", "2021-10-29"], ["22", None]]).job)

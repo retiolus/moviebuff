@@ -541,8 +541,9 @@ class LetterboxdFilesTests(ArchiveCase):
     def test_the_diary_reads_back_through_the_importer(self):
         entries = self.read_back(self.archive())
         heat = next(e for e in entries if e.title == "Heat")
-        self.assertEqual((heat.rating, heat.review), (3.5, "Cold and great."))
+        self.assertEqual((heat.rating, heat.review), (4.5, "Cold and great."))
         self.assertEqual(heat.year, 1995)
+        self.assertEqual([str(day) for _ref, day in heat.viewings], ["2024-03-01", "2024-03-10"])
 
     def test_a_title_or_review_starting_with_a_dash_comes_back_as_it_left(self):
         film = Movie.objects.create(

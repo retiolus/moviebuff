@@ -10,6 +10,7 @@ from django.utils import timezone
 from imports import services
 from imports.matching import Match
 from imports.models import ImportItem, ImportJob
+from imports.tests.test_services import letterboxd_zip
 from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import Held
 from movies.entries import remove_viewing
@@ -20,6 +21,7 @@ from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchlist, TvWatch
 from tv.services.removals import remove_viewing as remove_tv_viewing
 
 AN_EVENING = datetime.datetime(2021, 10, 29, 21, tzinfo=datetime.UTC)
+A_REWATCH = datetime.datetime(2023, 2, 2, 21, tzinfo=datetime.UTC)
 
 
 def day_of(entry):
@@ -105,6 +107,21 @@ class FilmRulesTests(TestCase):
         self.assert_held(item, Held.TAKEN_BACK)
         self.apply(item)
         self.assertFalse(Watched.objects.filter(user=self.user).exists())
+
+    def test_a_letterboxd_rewatch_taken_back_here_waits_though_the_first_viewing_stands(self):
+        logged(self.user, self.movie, watched_date=AN_EVENING)
+        remove_viewing(logged(self.user, self.movie, watched_date=A_REWATCH))
+        diary = (
+            "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+            "2021-10-30,Heat,1995,a,,,,2021-10-29\n"
+            "2023-02-03,Heat,1995,b,,Yes,,2023-02-02\n"
+        )
+        job = services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": diary}))
+        matcher = Mock()
+        matcher.match.return_value = Match(movie=self.movie, certain=True)
+        services.scan(job, matcher=matcher)
+
+        self.assert_held(job.items.get(), Held.TAKEN_BACK)
 
     def test_a_viewing_taken_back_and_ticked_again_is_put_back(self):
         entry = logged(self.user, self.movie, watched_date=AN_EVENING)

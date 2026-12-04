@@ -5,7 +5,9 @@ Title and year tell films apart: the diary and reviews link to the member's log,
 
 from __future__ import annotations
 
+import datetime
 import html
+from typing import NamedTuple
 
 from django.utils.html import strip_tags
 
@@ -31,7 +33,8 @@ from . import Entry, Extras, ListDraft, parse_date, refusing_archives
 # dated by the member and a ratings line by the day typed.
 ORDER = (REVIEWS, DIARY, RATINGS, WATCHED, WATCHLIST)
 
-# The files whose link is the member's log of a viewing rather than the film's page.
+# The files whose rows are each a viewing, linked to the member's log rather than the film's page.
+# A review of a logged viewing is also its diary line.
 LOGS = (REVIEWS, DIARY)
 
 # Whose "Date" says when a film was recorded: marked seen, rated, put on the watchlist, logged.
@@ -39,6 +42,14 @@ DATED_BY = (WATCHED, RATINGS, WATCHLIST, DIARY, REVIEWS)
 
 # Letterboxd already grades out of five, in halves.
 MAX_RATING = 5.0
+
+
+class Logged(NamedTuple):
+    """One diary or reviews row: a viewing, and what was thought of it then."""
+
+    day: datetime.date | None
+    rating: float | None
+    review: str
 
 
 def read(fileobj) -> list[Entry] | None:
@@ -108,8 +119,7 @@ def _found(merged: dict[str, dict], row: LetterboxdRow | LetterboxdListItem) -> 
             "dated": {},
             "shelf": "",
             "rating": None,
-            "review": "",
-            "watched_date": None,
+            "logs": [],
             "rewatch": False,
             "places": [],
         },
@@ -124,14 +134,11 @@ def _fold(merged: dict[str, dict], row: LetterboxdRow, origin: str) -> None:
         found["shelf"] = found["shelf"] or SHELF_WATCHLIST
     else:
         found["shelf"] = SHELF_WATCHED
-    if found["rating"] is None:
+    if origin in LOGS:
+        # Only "Watched Date" says when a film was seen: "Date" is when the row was written.
+        found["logs"].append(Logged(parse_date(row.watched_date), _rating(row.rating), row.review))
+    elif found["rating"] is None:
         found["rating"] = _rating(row.rating)
-    if not found["review"]:
-        found["review"] = row.review
-    # Only the diary's "Watched Date" says when a film was seen: the "Date" column is when the row
-    # was written.
-    if found["watched_date"] is None:
-        found["watched_date"] = parse_date(row.watched_date)
     found["rewatch"] = found["rewatch"] or row.rewatch
     if found["dated"].get(origin) is None:
         found["dated"][origin] = parse_date(row.date)
@@ -140,6 +147,9 @@ def _fold(merged: dict[str, dict], row: LetterboxdRow, origin: str) -> None:
 
 
 def _entry(found: dict) -> Entry:
+    viewings = _viewings(found)
+    rating = _latest(found["logs"], lambda log: log.rating is not None)
+    review = _latest(found["logs"], lambda log: bool(log.review))
     return Entry(
         # The title and year it was folded on name the row, stable across re-imports.
         source_ref=_reference(found),
@@ -149,12 +159,33 @@ def _entry(found: dict) -> Entry:
         link=found["page"] or found["log"],
         recorded_on=next(filter(None, map(found["dated"].get, DATED_BY)), None),
         shelf=found["shelf"],
-        rating=found["rating"],
-        review=found["review"],
-        watched_date=found["watched_date"],
+        # One grade per title: the most recent viewing's, else the ratings file's.
+        rating=rating.rating if rating else found["rating"],
+        review=review.review if review else "",
+        watched_date=viewings[0][1] if viewings else None,
         rewatch=found["rewatch"],
+        viewings=viewings,
         lists=tuple(found["places"]),
     )
+
+
+def _viewings(found: dict) -> tuple[tuple[str, datetime.date], ...]:
+    """One viewing per day the diary or reviews name, oldest first: a day holds one viewing here.
+
+    The reference is the day, not the log's link, which changes from one export to the next.
+    """
+    reference = _reference(found)
+    days = sorted({log.day for log in found["logs"] if log.day})
+    return tuple((f"{reference}::{day.isoformat()}", day) for day in days)
+
+
+def _latest(logs: list[Logged], carries) -> Logged | None:
+    """The most recent log row that ``carries`` something, an undated one counting as oldest."""
+    kept = [log for log in logs if carries(log)]
+    if not kept:
+        return None
+    # ``max`` keeps the first of equals: a review before its diary line.
+    return max(kept, key=lambda log: (log.day is not None, log.day or datetime.date.min))
 
 
 def _reference(found) -> str:

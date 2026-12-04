@@ -2,6 +2,7 @@
 was worth.
 """
 
+import datetime
 import gzip
 import io
 import zipfile
@@ -136,24 +137,69 @@ class LetterboxdSourceTests(SimpleTestCase):
 
                 self.assertEqual(entries[0].recorded_on.year, day)
 
-    def test_a_review_outranks_a_bare_grade_of_the_same_film(self):
+    def test_each_day_in_the_diary_is_a_viewing_and_its_review_is_the_same_one(self):
         entries = source("letterboxd").entries(
             letterboxd_archive(
                 **{
                     "diary.csv": (
                         "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
-                        "2023-11-02,Parasite,2019,x,3,,,2019-12-01\n"
+                        "2019-12-02,Parasite,2019,x,3,,,2019-12-01\n"
+                        "2026-03-15,Parasite,2019,y,4.5,Yes,,2026-03-14\n"
+                        "2026-03-15,Parasite,2019,z,4,Yes,,2026-03-14\n"
                     ),
                     "reviews.csv": (
                         "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n"
-                        "2023-11-02,Parasite,2019,x,4,,Sharp.,,2019-11-30\n"
+                        "2019-12-02,Parasite,2019,x,3,,Sharp.,,2019-12-01\n"
+                        "2026-03-15,Parasite,2019,y,4.5,Yes,Sharper.,,2026-03-14\n"
+                    ),
+                    "ratings.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating\n2026-03-15,Parasite,2019,f,2\n"
                     ),
                 }
             )
         )
 
-        self.assertEqual(entries[0].review, "Sharp.")
-        self.assertEqual(entries[0].rating, 4.0)
+        (entry,) = entries
+        self.assertEqual(
+            entry.viewings,
+            (
+                ("parasite::2019::2019-12-01", datetime.date(2019, 12, 1)),
+                ("parasite::2019::2026-03-14", datetime.date(2026, 3, 14)),
+            ),
+        )
+        self.assertEqual(entry.source_ref, "parasite::2019")
+        self.assertEqual(entry.watched_date, datetime.date(2019, 12, 1))
+        # One grade per title: the most recent viewing's.
+        self.assertEqual((entry.rating, entry.review), (4.5, "Sharper."))
+
+    def test_a_lone_rewatch_is_one_viewing(self):
+        diary = (
+            "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+            "2026-03-15,Heat,1995,x,,Yes,,2026-03-14\n"
+        )
+        entries = source("letterboxd").entries(letterboxd_archive(**{"diary.csv": diary}))
+
+        self.assertEqual(
+            entries[0].viewings, (("heat::1995::2026-03-14", datetime.date(2026, 3, 14)),)
+        )
+
+    def test_a_grade_no_viewing_carries_comes_from_the_ratings_file(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{
+                    "ratings.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating\n2023-11-01,Parasite,2019,f,2\n"
+                    ),
+                    "reviews.csv": (
+                        "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n"
+                        "2023-11-02,Parasite,2019,x,,,Sharp.,,\n"
+                    ),
+                }
+            )
+        )
+
+        self.assertEqual((entries[0].rating, entries[0].review), (2.0, "Sharp."))
+        self.assertEqual((entries[0].viewings, entries[0].watched_date), ((), None))
 
     def test_a_review_written_in_html_reads_as_plain_text(self):
         cases = {
@@ -247,15 +293,20 @@ class LetterboxdSourceTests(SimpleTestCase):
                 self.assertEqual(entries[0].link, uri if kept else "")
 
     def test_the_same_export_twice_names_its_rows_the_same_way(self):
+        diary = "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n{},,,,2011-02-02\n"
         archive = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,a\n"}
-        again = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2024-02-02,Heat,1995,b\n"}
+        again = {"diary.csv": diary.format("2024-02-02,Heat,1995,b")}
+        third = {"diary.csv": diary.format("2025-01-01,Heat,1995,c")}
 
-        first = source("letterboxd").entries(letterboxd_archive(**archive))
-        second = source("letterboxd").entries(letterboxd_archive(**again))
+        first, second, last = (
+            source("letterboxd").entries(letterboxd_archive(**files))[0]
+            for files in (archive, again, third)
+        )
 
         # The address differs between two exports of one account; the re-import reference must
         # not.
-        self.assertEqual(first[0].source_ref, second[0].source_ref)
+        self.assertEqual(first.source_ref, second.source_ref)
+        self.assertEqual(second.viewings, last.viewings)
 
     def test_a_file_that_is_not_an_export_reads_as_nothing(self):
         self.assertIsNone(source("letterboxd").entries(io.BytesIO(b"Name,Year\nHeat,1995")))

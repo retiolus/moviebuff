@@ -144,7 +144,7 @@ def _items(job, entries):
             episodes_total=entry.episodes_total,
             season_number=entry.season_number,
             episode_numbers=list(entry.episode_numbers),
-            viewings=[[ref, _iso(day)] for ref, day in entry.viewings],
+            viewings=[[_held_ref(ref), _iso(day)] for ref, day in entry.viewings],
             episode_days={str(number): _iso(day) for number, day in entry.episode_days},
             episode_ratings={str(number): rating for number, rating in entry.episode_ratings},
             spoiler=entry.spoiler,

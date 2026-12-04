@@ -42,6 +42,7 @@
 - Undated episodes of a season still to come no longer count as out, new or tickable.
 - Catch up shows only when it has episodes to list, and lists every episode it counts.
 - A season still to come no longer reads as watched with its series.
+- A Letterboxd import keeps every viewing in your diary, rewatches included, not just the first.
 
 ### Upgrading
 
