@@ -3,12 +3,12 @@
 from django import template
 from django.utils import timezone
 
-from recap.selectors import last_year_ready as ready
+from recap.selectors import recap_ready as ready
 
 register = template.Library()
 
 
 @register.simple_tag(takes_context=True)
-def last_year_ready(context) -> dict | None:
-    """Last year and a few of its posters, once it holds enough for the reader's recap."""
+def recap_ready(context) -> dict | None:
+    """The year whose recap the reader can make and a few of its posters, or ``None``."""
     return ready(context["request"].user, timezone.localdate())

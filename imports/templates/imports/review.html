@@ -175,7 +175,7 @@
 {% endif %}
 
 {% if job.state == 'done' %}
-{% if counts.applied and not RECAP_BANNER %}{% last_year_ready as year_ready %}{% if year_ready %}<div class="mt-4">{% include 'recap/components/banner.html' with banner=year_ready %}</div>{% endif %}{% endif %}
+{% if counts.applied and not RECAP_BANNER %}{% recap_ready as year_ready %}{% if year_ready %}<div class="mt-4">{% include 'recap/components/banner.html' with banner=year_ready %}</div>{% endif %}{% endif %}
 <div class="d-flex flex-wrap gap-2 mt-4">
   <a class="btn btn-primary" href="{% url 'actor' request.user.username %}">{% translate "See your account" %}</a>
   <a class="btn btn-outline-secondary" href="{% url 'settings' %}?tab=import">{% translate "Import something else" %}</a>

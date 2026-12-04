@@ -31,8 +31,8 @@ Charts are drawn with localisation off: a French decimal comma makes lengths no 
   <a class="btn btn-primary" href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
   {% endif %}
 </div></section>
-{% elif y.until %}
-<div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><div><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 January.{% endblocktranslate %}</strong><div class="small">{% translate "Your best rated, the faces of your year, your genres and how you compare with the others will be there then." %}</div></div></div>
+{% elif y.opens_on %}
+<div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><div><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 December.{% endblocktranslate %}</strong><div class="small">{% translate "Your best rated, the faces of your year, your genres and how you compare with the others will be there then." %}</div></div></div>
 {% elif y.seen >= y.needed or y.year in RECAP_YEARS %}
 <div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong class="flex-grow-1">{% blocktranslate with year=y.year %}Your {{ year }} recap{% endblocktranslate %}</strong><a class="btn btn-sm btn-primary" href="{% url 'recap_manage' y.year %}">{% translate "Share it" %}</a></div>
 {% endif %}
@@ -78,9 +78,9 @@ Charts are drawn with localisation off: a French decimal comma makes lengths no 
   {% endif %}
 </div>
 
-{% comment %}While the year runs, what makes somebody log is shown; the verdict waits for 1 January.{% endcomment %}
+{% comment %}Until its recap opens, what makes somebody log is shown; the verdict waits.{% endcomment %}
 {% include 'users/components/year_calendar.html' %}
-{% if not y.until %}
+{% if not y.opens_on %}
 {% include 'users/components/year_middle.html' %}
 {% include 'users/components/year_podium.html' %}
 {% include 'users/components/year_grades_world.html' %}
@@ -89,7 +89,7 @@ Charts are drawn with localisation off: a French decimal comma makes lengths no 
 {% endif %}
 {% include 'users/components/year_series.html' %}
 {% include 'users/components/year_wall.html' %}
-{% if not y.until %}{% include 'users/components/year_caught.html' %}{% endif %}
+{% if not y.opens_on %}{% include 'users/components/year_caught.html' %}{% endif %}
 
 {% endif %}
 

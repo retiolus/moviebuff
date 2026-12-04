@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
@@ -21,11 +22,11 @@ def card_words(name: str, page: dict) -> str:
         (hours, ngettext("%(counter)s hour watched", "%(counter)s hours watched", hours)),
     ]
     figures = [said % {"counter": count} for count, said in counted if count]
-    return _("The year %(year)s of @%(name)s on MovieBuff: %(figures)s.") % {
-        "year": page["year"],
-        "name": name,
-        "figures": ", ".join(figures),
-    }
+    said = {"year": page["year"], "name": name, "figures": ", ".join(figures)}
+    if page["until"]:
+        said["day"] = date_format(page["until"], "j F")
+        return _("The year %(year)s of @%(name)s on MovieBuff, as of %(day)s: %(figures)s.") % said
+    return _("The year %(year)s of @%(name)s on MovieBuff: %(figures)s.") % said
 
 
 def _named(titles) -> str:

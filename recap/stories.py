@@ -15,7 +15,7 @@ from django.utils.translation import ngettext
 
 from moviebuff.year_titles import stars
 
-from .card import Posters, figure_words, read_posters
+from .card import Posters, as_of, figure_words, read_posters
 from .models import Moment
 
 logger = logging.getLogger(__name__)
@@ -269,9 +269,9 @@ def story_svgs(owner, page: dict, posters: Posters, language: str) -> list[tuple
     A story that cannot be laid out is left out, and the others drawn all the same.
     """
     drawn = []
-    whose = f"@{owner.username} · {page['year']}"
-    shared = {"y": page, "whose": whose, "whose_size": fit(whose, INNER - 300, 30)}
     with translation.override(language):
+        whose = " · ".join(filter(None, [f"@{owner.username}", str(page["year"]), as_of(page)]))
+        shared = {"y": page, "whose": whose, "whose_size": fit(whose, INNER - 300, 30)}
         for moment, lay_out in DRAWN.items():
             try:
                 laid = lay_out(page, posters)

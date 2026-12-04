@@ -32,7 +32,6 @@ from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
 YEAR = 2025
 IN_JANUARY = datetime.date(2026, 1, 10)
-IN_MARCH = datetime.date(2026, 3, 1)
 
 
 def at(month, day=1):
@@ -63,9 +62,18 @@ class MakingTests(TestCase):
     def make(self, audience=Recap.Audience.PUBLIC, today=IN_JANUARY):
         return make_recap(user=self.user, year=YEAR, audience=audience, today=today)
 
-    def test_a_recap_cannot_be_made_before_the_year_is_over(self):
-        with self.assertRaises(ValidationError):
-            self.make(today=datetime.date(YEAR, 12, 30))
+    def test_a_recap_is_made_from_1_december_and_again_until_31_january(self):
+        for today, made in (
+            (datetime.date(YEAR, 11, 30), False),
+            (datetime.date(YEAR, 12, 1), True),
+            (datetime.date(YEAR + 1, 1, 31), True),
+            (datetime.date(YEAR + 1, 2, 1), False),
+        ):
+            with self.subTest(today=today):
+                if made:
+                    self.make(today=today)
+                else:
+                    self.assertRaises(ValidationError, self.make, today=today)
 
     def test_a_public_recap_leaves_private_entries_out_and_everything_keeps_them(self):
         self.assertEqual(len(self.make().facts["films"]), 5)
@@ -78,11 +86,6 @@ class MakingTests(TestCase):
         self.assertNotEqual(wider, key)
         self.assertEqual(self.make().key, wider)
         self.assertEqual(Recap.objects.count(), 1)
-
-    def test_after_january_a_recap_made_is_final(self):
-        self.make()
-        with self.assertRaises(ValidationError):
-            self.make(today=IN_MARCH)
 
     def test_a_year_with_too_little_in_it_makes_no_recap(self):
         # A sensitive title is left out of a recap, so it does not count towards one.
@@ -138,6 +141,27 @@ class ReadingTests(TestCase):
             user=self.user, year=YEAR, audience=Recap.Audience.EVERYTHING, today=IN_JANUARY
         )
         self.assertNotContains(self.client.get(everything.get_absolute_url()), "?tab=watched")
+
+    def test_a_recap_made_before_its_year_is_over_says_how_far_it_goes(self):
+        made = timezone.make_aware(datetime.datetime(YEAR, 12, 3, 20))
+        with mock.patch("django.utils.timezone.now", return_value=made):
+            recap = make_recap(
+                user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=made.date()
+            )
+        drawn(recap)
+        shared = self.client.get(recap.get_absolute_url())
+        self.assertContains(shared, "As of 3 December</p>")
+        self.assertContains(
+            shared, "The year 2025 of @omar on MovieBuff, as of 3 December: 5 movies"
+        )
+        page = draw(revive(recap.facts), recap.stops_on())
+        self.assertIn(">As of 3 December<", card_svg(self.user, page, [], "en"))
+        with mock.patch("recap.card.poster", return_value=None):
+            summary = dict(story_svgs(self.user, page, Posters(), "en"))["summary"]
+        self.assertIn(">@omar · 2025 · As of 3 December<", summary)
+        self.client.force_login(self.user)
+        manage = self.client.get(reverse("recap_manage", args=[YEAR]))
+        self.assertContains(manage, "My 2025 in movies and series, as of 3 December")
 
     def test_a_key_nobody_was_given_opens_nothing(self):
         self.assertEqual(self.client.get(reverse("recap", args=["nope-nope"])).status_code, 404)

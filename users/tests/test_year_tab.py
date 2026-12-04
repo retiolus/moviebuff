@@ -108,22 +108,31 @@ class YearTabTests(TestCase):
         response = self.client.get(reverse("actor", args=["newcomer"]), {"tab": "year"})
         self.assertContains(response, 'href="?tab=watchlist"')
 
-    def test_the_year_under_way_keeps_its_verdict_for_january(self):
+    def test_the_year_under_way_keeps_its_verdict_until_1_december(self):
         member = User.objects.create_user(username="patient", password="pw")
         today = timezone.localdate()
         for n in range(5):
             Watched.objects.create(
                 user=member,
                 movie=Movie.objects.create(title=f"Film {n}", genres=["Drama"]),
-                watched_date=at(today.year, today.month, 1),
+                watched_date=at(today.year, 1, 1),
                 rating=4,
             )
         self.client.force_login(member)
-        response = self.client.get(reverse("actor", args=["patient"]), {"tab": "year"})
-        self.assertContains(response, "Every movie of the year")
-        self.assertContains(response, "arrives on 1 January")
-        for verdict in ("year-podium", "year-ribbon", "year-grades", "year-world", "year-ends"):
-            self.assertNotContains(response, verdict)
+        verdicts = ("year-podium", "year-ribbon", "year-grades")
+        for month, held in ((11, True), (12, False)):
+            with (
+                self.subTest(month=month),
+                patch(
+                    "django.utils.timezone.localdate",
+                    return_value=datetime.date(today.year, month, 20),
+                ),
+            ):
+                response = self.client.get(reverse("actor", args=["patient"]), {"tab": "year"})
+                self.assertContains(response, "Every movie of the year")
+                self.assertEqual("arrives on 1 December" in response.content.decode(), held)
+                for verdict in verdicts:
+                    self.assertEqual(verdict in response.content.decode(), not held)
 
     def test_a_past_year_shows_whatever_little_it_holds(self):
         self.client.force_login(self.user)

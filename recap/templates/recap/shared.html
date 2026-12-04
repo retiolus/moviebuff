@@ -25,7 +25,8 @@
   <div class="row g-0 align-items-stretch">
     <div class="col-lg-5 p-4 p-lg-5 d-flex flex-column justify-content-center">
       <p class="small text-body-secondary mb-2"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>@{{ owner.username }}</p>
-      <h1 class="display-6 fw-bold mb-4">{% blocktranslate with year=y.year %}{{ year }} in movies and series{% endblocktranslate %}</h1>
+      <h1 class="display-6 fw-bold{% if y.until %} mb-1{% else %} mb-4{% endif %}">{% blocktranslate with year=y.year %}{{ year }} in movies and series{% endblocktranslate %}</h1>
+      {% if y.until %}<p class="text-body-secondary mb-4">{% blocktranslate with day=y.until|date:"j F" %}As of {{ day }}{% endblocktranslate %}</p>{% endif %}
       <div class="d-flex flex-wrap gap-4">
         {% if y.totals.films %}<div><div class="year-figure">{{ y.totals.films }}</div><div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}movie{% plural %}movies{% endblocktranslate %}</div></div>{% endif %}
         {% if y.totals.episodes %}<div><div class="year-figure">{{ y.totals.episodes }}</div><div class="text-body-secondary">{% blocktranslate count counter=y.totals.episodes %}episode{% plural %}episodes{% endblocktranslate %}</div></div>{% endif %}
@@ -47,7 +48,7 @@
 {% include 'users/components/year_series.html' %}
 {% include 'users/components/year_caught.html' %}
 
-<p class="small text-body-secondary my-4">{% blocktranslate with day=recap.made_at|date:"j F Y" %}As of {{ day }}{% endblocktranslate %} · {{ recap.get_audience_display }}</p>
+<p class="small text-body-secondary my-4">{% if not y.until %}{% blocktranslate with day=recap.made_at|date:"j F Y" %}As of {{ day }}{% endblocktranslate %} · {% endif %}{{ recap.get_audience_display }}</p>
 
 {% if not user.is_authenticated %}
 <section class="card shadow-sm overflow-hidden recap-join mb-4">

@@ -1,6 +1,7 @@
 """The figures tab: each figure counted in its period and in the one before."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.db import connection
@@ -336,6 +337,8 @@ class PageTests(FiguresTestCase):
 
         self.assertEqual(the_page(self.client).context["rows"][12][1].current, 0)
 
+    # Outside the recap's window, whose banner reads more.
+    @patch("recap.context_processors.banner", lambda user, today: None)
     def test_the_page_costs_a_bounded_number_of_queries(self):
         self.client.force_login(a_superuser())
         the_page(self.client)

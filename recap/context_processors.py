@@ -8,7 +8,7 @@ def recap_banner(request):
     """``RECAP_BANNER``: the year whose recap is ready and a few of its posters, or ``None``;
     ``RECAP_YEARS``: the years the member has a recap of.
 
-    Read only if a page asks; outside January the banner costs nothing.
+    Read only if a page asks; outside December and January the banner costs nothing.
     """
     return {
         "RECAP_BANNER": SimpleLazyObject(lambda: banner(request.user, timezone.localdate())),

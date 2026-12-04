@@ -24,8 +24,9 @@ from tv.selectors import member_ratings
 
 # The fewest dated viewings that make a year worth drawing, and a recap worth making.
 FEWEST_VIEWINGS = 5
-# The month a year's recap is made in, the year after.
-RECAP_MONTH = 1
+# A year's recap is made from its 1 December, and made again until the next 31 January.
+RECAP_OPENS = (12, 1)
+RECAP_CLOSES = (1, 31)
 
 # Sixteen waking hours: more of one series on one day is an import, not an evening.
 EVENING_MINUTES = 16 * 60
@@ -64,6 +65,22 @@ class Year:
     films: list = field(default_factory=list)
     episodes: list = field(default_factory=list)
     reviews: int = 0
+
+
+def recap_opens_on(year: int) -> datetime.date:
+    return datetime.date(year, *RECAP_OPENS)
+
+
+def recap_closes_on(year: int) -> datetime.date:
+    return datetime.date(year + 1, *RECAP_CLOSES)
+
+
+def recap_year(today: datetime.date) -> int | None:
+    """The year whose recap can be made or made again on ``today``, ``None`` outside its window."""
+    for year in (today.year, today.year - 1):
+        if recap_opens_on(year) <= today <= recap_closes_on(year):
+            return year
+    return None
 
 
 def in_year(rows, year: int):

@@ -18,7 +18,7 @@ from moviebuff.time_zones import counting_days_for
 from moviebuff.viewing_dates import EARLIEST_YEAR
 from moviebuff.year_facts import gather, revive, snapshot
 from moviebuff.year_page import draw
-from moviebuff.year_review import FEWEST_VIEWINGS
+from moviebuff.year_review import FEWEST_VIEWINGS, recap_closes_on, recap_opens_on
 from users.models import language_of
 
 from . import card, stories, tasks
@@ -27,27 +27,17 @@ from .models import POST, BannerDismissal, Recap, RecapPicture
 from .selectors import picture_files
 
 
-def opens_on(year: int) -> datetime.date:
-    """The day a year's recap can first be made: once the year is over."""
-    return datetime.date(year + 1, 1, 1)
-
-
-def closes_on(year: int) -> datetime.date:
-    """The last day a year's recap can be made again, leaving January for the holidays' films."""
-    return datetime.date(year + 1, 1, 31)
-
-
 def known_year(year: int, today: datetime.date) -> bool:
     """Whether ``year`` is one anything could have been watched in, up to this one."""
     return EARLIEST_YEAR < year <= today.year
 
 
 def can_make(year: int, today: datetime.date) -> bool:
-    return today >= opens_on(year)
+    return today >= recap_opens_on(year)
 
 
 def can_remake(year: int, today: datetime.date) -> bool:
-    return opens_on(year) <= today <= closes_on(year)
+    return recap_opens_on(year) <= today <= recap_closes_on(year)
 
 
 def new_key() -> str:
@@ -73,7 +63,7 @@ def make_recap(
     """
     today = today or timezone.localdate()
     if not can_make(year, today):
-        raise ValidationError(_("A year's recap can be made once the year is over."))
+        raise ValidationError(_("This recap cannot be made yet."))
     recap = Recap.objects.select_for_update().filter(user=user, year=year).first()
     if recap is not None and not can_remake(year, today):
         raise ValidationError(_("This recap is final and can no longer change."))
@@ -173,7 +163,9 @@ def _attached(recap: Recap, moments: list[str], language: str) -> tuple[Picture,
         translation.override(language or language_of(recap.user)),
         counting_days_for(recap.user),
     ):
-        said = descriptions(recap.user.username, draw(revive(recap.facts)), ordered)
+        said = descriptions(
+            recap.user.username, draw(revive(recap.facts), recap.stops_on()), ordered
+        )
     return tuple(
         Picture(
             url=absolute_url(
@@ -190,8 +182,8 @@ def _attached(recap: Recap, moments: list[str], language: str) -> tuple[Picture,
 
 
 def dismiss_banner(*, user, year: int) -> None:
-    """Remember that ``user`` closed the banner announcing their recap of ``year``."""
-    # Two closings crossing each other, a form sent twice: the second is a no-op.
-    BannerDismissal.objects.bulk_create(
-        [BannerDismissal(user=user, year=year)], ignore_conflicts=True
+    """Remember that ``user`` closed the banner announcing their recap of ``year``, and when."""
+    # Closed again in January, after a December one: the last closing is what counts.
+    BannerDismissal.objects.update_or_create(
+        user=user, year=year, defaults={"created_at": timezone.now()}
     )

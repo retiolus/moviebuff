@@ -7,10 +7,18 @@
     <span class="recap-banner-fan" aria-hidden="true">{% for poster in banner.posters %}<img class="is-{{ forloop.counter }}" src="{{ poster }}" alt="">{% endfor %}</span>
     {% endif %}
     <div class="recap-banner-text">
+      {% if banner.stops_on %}
+      <p class="recap-banner-title">{% blocktranslate with year=banner.year day=banner.stops_on|date:"j F" %}Your {{ year }} recap stops at {{ day }}.{% endblocktranslate %}</p>
+      {% else %}
       <p class="recap-banner-title">{% blocktranslate with year=banner.year %}Your {{ year }} in movies and series is ready.{% endblocktranslate %}</p>
       <p class="recap-banner-lead">{% translate "Your best rated, the faces of your year and a link to share are waiting." %}</p>
+      {% endif %}
     </div>
+    {% if banner.stops_on %}
+    <a class="btn btn-light recap-banner-go" href="{% url 'recap_manage' banner.year %}">{% translate "Update" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    {% else %}
     <a class="btn btn-light recap-banner-go" href="{% url 'actor' user.username %}?tab=year&amp;year={{ banner.year }}">{% translate "See my year" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    {% endif %}
   </div>
   {% if closable %}
   <form class="recap-banner-close" method="post" action="{% url 'recap_banner_dismiss' banner.year %}"

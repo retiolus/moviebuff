@@ -12,7 +12,6 @@ from moviebuff.year_against import against_others, best_by_others
 from moviebuff.year_facts import Facts, gather
 from moviebuff.year_review import (
     FEWEST_VIEWINGS,
-    RECAP_MONTH,
     best_rated,
     days_watched,
     decades,
@@ -20,6 +19,8 @@ from moviebuff.year_review import (
     genres,
     longest_run,
     most_seen_people,
+    recap_opens_on,
+    recap_year,
     seen,
     series,
     titles_by_day,
@@ -57,13 +58,13 @@ def asked_year(request, years: list[int]) -> int | None:
 
 
 def opening_year(user, years: list[int], today: datetime.date) -> int:
-    """The year the tab opens on: the last one, if it took shape, all through January and while
-    the new one has not.
+    """The year the tab opens on: the last one, if it took shape, while its recap can be made
+    again and while the new one has not.
     """
     last = today.year - 1
     if last not in years or titles_seen_in(user, last) < FEWEST_VIEWINGS:
         return today.year
-    if today.month == RECAP_MONTH or titles_seen_in(user, today.year) < FEWEST_VIEWINGS:
+    if recap_year(today) == last or titles_seen_in(user, today.year) < FEWEST_VIEWINGS:
         return last
     return today.year
 
@@ -184,6 +185,8 @@ def year_page(user, request, today: datetime.date) -> dict:
     seen = page["totals"]["films"] + page["totals"]["episodes"]
     # The year under way draws nothing below a few viewings: a nudge says what to do instead.
     page["starting"] = year == today.year and seen < FEWEST_VIEWINGS
+    # Before its recap opens, the year under way keeps its verdict for then.
+    page["opens_on"] = recap_opens_on(year) if today < recap_opens_on(year) else None
     page["seen"], page["needed"] = seen, FEWEST_VIEWINGS
     page["missing"] = FEWEST_VIEWINGS - seen
     # Somebody who already listed what they mean to see is sent there first.

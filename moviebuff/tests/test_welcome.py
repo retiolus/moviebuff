@@ -1,6 +1,7 @@
 """Where a new member starts: the first sign-in, the welcome page, and an empty library."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -227,6 +228,8 @@ class EmptyLibraryTests(TestCase):
         with self.assertNumQueries(1):
             library_is_empty(self.member)
 
+    # Outside the recap's window, whose banner reads more.
+    @patch("recap.context_processors.banner", lambda user, today: None)
     def test_an_empty_library_is_drawn_in_a_fixed_number_of_queries(self):
         self.client.force_login(self.member)
         self.shelf()

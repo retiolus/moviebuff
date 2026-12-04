@@ -5,21 +5,12 @@ from __future__ import annotations
 import datetime
 
 from django.db.models import F
+from django.utils import timezone
 
-from moviebuff.year_review import FEWEST_VIEWINGS, RECAP_MONTH, in_year, titles_seen_in
+from moviebuff.year_review import FEWEST_VIEWINGS, in_year, recap_year, titles_seen_in
 from movies.models import Watched
 
 from .models import POST, BannerDismissal, Recap
-
-
-def banner_year(user, today: datetime.date) -> int | None:
-    """The year whose recap ``user`` is told about on every page, or ``None``.
-
-    Only in January, with enough viewings, until they close the banner or make the recap.
-    """
-    if not user.is_authenticated or today.month != RECAP_MONTH:
-        return None
-    return _waiting(user, today.year - 1)
 
 
 def _waiting(user, year: int) -> int | None:
@@ -36,16 +27,31 @@ BANNER_POSTERS = 3
 
 
 def banner(user, today: datetime.date) -> dict | None:
-    """What the January banner draws: the year, and a few posters from it."""
-    year = banner_year(user, today)
-    return _drawn(user, year) if year is not None else None
-
-
-def last_year_ready(user, today: datetime.date) -> dict | None:
-    """Last year and a few of its posters while its recap waits to be made: an import's end says
-    so.
+    """What the banner on every page draws while a recap can be made: the year, a few posters,
+    and the day a recap made before its year was over stops at.
     """
-    year = _waiting(user, today.year - 1)
+    year = recap_year(today) if user.is_authenticated else None
+    if year is None:
+        return None
+    closed = (
+        BannerDismissal.objects.filter(user=user, year=year)
+        .values_list("created_at", flat=True)
+        .first()
+    )
+    recap = Recap.objects.filter(user=user, year=year).only("year", "made_at").first()
+    if recap is None:
+        waiting = closed is None and titles_seen_in(user, year) >= FEWEST_VIEWINGS
+        return _drawn(user, year) if waiting else None
+    stops_on = recap.stops_on() if today.year > year else None
+    # A closing within the year was of the other banner, even after the recap was made.
+    if stops_on is None or (closed is not None and timezone.localtime(closed).year > year):
+        return None
+    return {**_drawn(user, year), "stops_on": stops_on}
+
+
+def recap_ready(user, today: datetime.date) -> dict | None:
+    """The year whose recap waits to be made and a few of its posters: an import's end says so."""
+    year = _waiting(user, recap_year(today) or today.year - 1)
     return _drawn(user, year) if year is not None else None
 
 

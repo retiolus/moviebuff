@@ -12,6 +12,7 @@ from pathlib import Path
 import resvg_py
 from django.template.loader import render_to_string
 from django.utils import translation
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
@@ -74,6 +75,11 @@ def figure_words(totals: dict) -> dict:
     }
 
 
+def as_of(page: dict) -> str:
+    """The day a year still running was drawn on, worded; ``""`` for a year over."""
+    return _("As of %(day)s") % {"day": date_format(page["until"], "j F")} if page["until"] else ""
+
+
 def card_svg(owner, page: dict, images: list[str], language: str) -> str:
     """The picture as SVG, worded in ``language``.
 
@@ -94,6 +100,7 @@ def card_svg(owner, page: dict, images: list[str], language: str) -> str:
             "series_in": _("and in series"),
             **figure_words(totals),
             "genre": _("Genre of the year: %(genre)s") % {"genre": genre} if genre else "",
+            "as_of": as_of(page),
         }
         return render_to_string(
             "recap/card.svg",

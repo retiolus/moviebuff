@@ -549,16 +549,22 @@ class ReviewTests(TestCase):
         ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.DONE)
         ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.APPLIED)
         year = timezone.localdate().year
-        for n in range(5):
-            Watched.objects.create(
-                user=self.user,
-                movie=Movie.objects.create(title=f"Seen {n}"),
-                watched_date=timezone.make_aware(datetime.datetime(year - 1, 3, 1, 20)),
-            )
+        for seen_in in (year - 1, year):
+            for n in range(5):
+                Watched.objects.create(
+                    user=self.user,
+                    movie=Movie.objects.create(title=f"Seen {seen_in} {n}"),
+                    watched_date=timezone.make_aware(datetime.datetime(seen_in, 3, 1, 20)),
+                )
         ready = f"Your {year - 1} in movies and series is ready."
         review = reverse("import_review", args=[self.job.pk])
-        # In January the banner of every page says it once; the import's end does not repeat it.
-        for month, link in ((6, f"?tab=year&amp;year={year - 1}"), (1, 'id="recap-banner"')):
+        # While a recap can be made, the banner of every page says it once; the import's end does
+        # not repeat it.
+        for month, told, link in (
+            (6, year - 1, f"?tab=year&amp;year={year - 1}"),
+            (1, year - 1, 'id="recap-banner"'),
+            (12, year, 'id="recap-banner"'),
+        ):
             with (
                 self.subTest(month=month),
                 patch(
@@ -566,12 +572,13 @@ class ReviewTests(TestCase):
                 ),
             ):
                 page = self.client.get(review)
-                self.assertContains(page, ready, count=1)
+                self.assertContains(page, f"Your {told} in movies and series is ready.", count=1)
                 self.assertContains(page, link)
         Recap.objects.create(
             user=self.user, year=year - 1, key="k", facts={}, made_at=timezone.now()
         )
-        self.assertNotContains(self.client.get(review), ready)
+        with patch("django.utils.timezone.localdate", return_value=datetime.date(year, 6, 15)):
+            self.assertNotContains(self.client.get(review), ready)
 
     def test_the_review_and_its_search_sit_under_their_service(self):
         review = self.client.get(reverse("import_review", args=[self.job.pk]))
@@ -635,6 +642,8 @@ class ReviewPagesTests(TestCase):
         self.client.force_login(self.user)
 
     @patch("imports.selectors.REVIEW_PAGE", 2)
+    # Outside the recap's window, whose banner reads more.
+    @patch("recap.context_processors.banner", lambda user, today: None)
     def test_a_big_import_is_drawn_a_page_of_each_part_at_a_time(self):
         review = reverse("import_review", args=[self.job.pk])
 

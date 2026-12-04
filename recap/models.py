@@ -1,8 +1,11 @@
 """A member's year, kept as it was and shared by a link only they hand out."""
 
+import datetime
+
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import OPEN_VISIBILITIES, Visibility
@@ -50,6 +53,11 @@ class Recap(models.Model):
 
     def get_card_url(self):
         return reverse("recap_card", args=[self.key])
+
+    def stops_on(self) -> datetime.date | None:
+        """The day it was made on, in the zone days are counted in, while its year still ran."""
+        day = timezone.localtime(self.made_at).date()
+        return day if day.year == self.year else None
 
     @property
     def visible(self) -> tuple[str, ...] | None:
@@ -113,6 +121,7 @@ class BannerDismissal(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recap_banners_closed"
     )
     year = models.PositiveSmallIntegerField()
+    # Moved to each closing; the January reminder heeds only a closing made after the year.
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

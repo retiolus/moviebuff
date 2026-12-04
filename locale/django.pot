@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 18:59+0100\n"
+"POT-Creation-Date: 2026-12-04 19:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10963,6 +10963,12 @@ msgstr[1] ""
 msgid "watched"
 msgstr ""
 
+#: recap/card.py recap/templates/recap/manage.html
+#: recap/templates/recap/shared.html users/templates/users/components/year.html
+#, python-format
+msgid "As of %(day)s"
+msgstr ""
+
 #: recap/card.py
 #, python-format
 msgid "The year of @%(name)s"
@@ -10995,6 +11001,11 @@ msgid "%(counter)s hour watched"
 msgid_plural "%(counter)s hours watched"
 msgstr[0] ""
 msgstr[1] ""
+
+#: recap/descriptions.py
+#, python-format
+msgid "The year %(year)s of @%(name)s on MovieBuff, as of %(day)s: %(figures)s."
+msgstr ""
 
 #: recap/descriptions.py
 #, python-format
@@ -11087,7 +11098,7 @@ msgid "Genres"
 msgstr ""
 
 #: recap/services.py
-msgid "A year's recap can be made once the year is over."
+msgid "This recap cannot be made yet."
 msgstr ""
 
 #: recap/services.py
@@ -11176,11 +11187,20 @@ msgstr ""
 
 #: recap/templates/recap/components/banner.html
 #, python-format
+msgid "Your %(year)s recap stops at %(day)s."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+#, python-format
 msgid "Your %(year)s in movies and series is ready."
 msgstr ""
 
 #: recap/templates/recap/components/banner.html
 msgid "Your best rated, the faces of your year and a link to share are waiting."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "Update"
 msgstr ""
 
 #: recap/templates/recap/components/banner.html
@@ -11228,12 +11248,6 @@ msgstr ""
 #: recap/templates/recap/manage.html
 #, python-format
 msgid "%(year)s recap"
-msgstr ""
-
-#: recap/templates/recap/manage.html recap/templates/recap/shared.html
-#: users/templates/users/components/year.html
-#, python-format
-msgid "As of %(day)s"
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -11323,6 +11337,11 @@ msgstr ""
 
 #: recap/templates/recap/shared.html
 msgid "Join MovieBuff"
+msgstr ""
+
+#: recap/views.py
+#, python-format
+msgid "My %(year)s in movies and series, as of %(day)s 🎬"
 msgstr ""
 
 #: recap/views.py
@@ -12081,7 +12100,7 @@ msgstr ""
 
 #: users/templates/users/components/year.html
 #, python-format
-msgid "Your %(year)s recap arrives on 1 January."
+msgid "Your %(year)s recap arrives on 1 December."
 msgstr ""
 
 #: users/templates/users/components/year.html

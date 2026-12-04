@@ -1,4 +1,4 @@
-"""The January banner telling a member last year's recap is ready."""
+"""The banner telling a member their recap of a year can be made, or made again."""
 
 import datetime
 from unittest import mock
@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from movies.models import Movie, Watched
 from recap.models import BannerDismissal, Recap
-from recap.selectors import banner_year
+from recap.selectors import banner
 
 YEAR = 2025
 IN_JANUARY = datetime.date(2026, 1, 12)
@@ -41,18 +41,44 @@ class BannerTests(TestCase):
         self.assertContains(response, "recap-banner-fan")
         self.assertEqual(response.content.count(b'class="is-'), 3)
 
-    def test_outside_january_nobody_is_told(self):
-        self.assertNotContains(self.page(datetime.date(2026, 2, 1)), 'id="recap-banner"')
+    def test_the_banner_stands_from_1_december_to_31_january(self):
+        for today, told in (
+            (datetime.date(YEAR, 11, 30), False),
+            (datetime.date(YEAR, 12, 1), True),
+            (datetime.date(YEAR + 1, 1, 31), True),
+            (datetime.date(YEAR + 1, 2, 1), False),
+        ):
+            with self.subTest(today=today):
+                response = self.page(today)
+                if told:
+                    self.assertContains(response, "Your 2025 in movies and series is ready.")
+                else:
+                    self.assertNotContains(response, 'id="recap-banner"')
+
+    def test_in_january_a_recap_made_in_december_is_offered_once_to_update(self):
+        december = timezone.make_aware(datetime.datetime(YEAR, 12, 3, 20))
+        # Closed in December from a page left open while the recap was made.
+        closed = BannerDismissal.objects.create(user=self.user, year=YEAR)
+        BannerDismissal.objects.filter(pk=closed.pk).update(
+            created_at=december + datetime.timedelta(hours=1)
+        )
+        Recap.objects.create(user=self.user, year=YEAR, key="december", facts={}, made_at=december)
+        self.assertNotContains(self.page(datetime.date(YEAR, 12, 20)), 'id="recap-banner"')
+        response = self.page()
+        self.assertContains(response, "Your 2025 recap stops at 3 December.")
+        self.assertContains(response, reverse("recap_manage", args=[YEAR]))
+        self.client.post(reverse("recap_banner_dismiss", args=[YEAR]))
+        self.assertNotContains(self.page(), 'id="recap-banner"')
 
     def test_a_year_with_too_little_in_it_is_not_announced(self):
         Watched.objects.filter(movie__title="Seen 0").delete()
-        self.assertIsNone(banner_year(self.user, IN_JANUARY))
+        self.assertIsNone(banner(self.user, IN_JANUARY))
 
     def test_a_member_who_made_the_recap_already_knows(self):
         Recap.objects.create(
             user=self.user, year=YEAR, key="known-key", facts={}, made_at=timezone.now()
         )
-        self.assertIsNone(banner_year(self.user, IN_JANUARY))
+        self.assertIsNone(banner(self.user, IN_JANUARY))
 
     def test_closing_it_keeps_it_closed(self):
         self.client.force_login(self.user)

@@ -4,7 +4,7 @@
 
 ### Added
 
-- A My year tab on your profile, and a recap to share by link in January.
+- A My year tab on your profile, and a recap to share by link from 1 December to 31 January.
 - New members start on a welcome page with a search and every service.
 - An empty library offers the same.
 - A sign-up link can name who shares it, for the newcomer to follow.
@@ -15,7 +15,7 @@
 - Visitors can follow a member from their own Mastodon or other server.
 - Share or copy the link of a profile, title, person, list or post, from the installed app too.
 - A year's recap comes with stories to share or download, one picture per highlight.
-- The end of an import offers last year's recap once it holds enough.
+- The end of an import offers the year's recap once it holds enough.
 - A posted recap carries the pictures you tick and shows as a recap card on MovieBuff.
 - Up next lists the next episode of each series you watch and what just came out.
 - Choose in Settings what your release calendar holds, and subscribe to it from a calendar app.

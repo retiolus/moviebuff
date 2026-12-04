@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 18:59+0100\n"
+"POT-Creation-Date: 2026-12-04 19:34+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -11358,6 +11358,13 @@ msgstr[1] "Atalak"
 msgid "watched"
 msgstr "Berrikusita"
 
+#: recap/card.py recap/templates/recap/manage.html
+#: recap/templates/recap/shared.html users/templates/users/components/year.html
+#, fuzzy, python-format
+#| msgid "seen %(day)s"
+msgid "As of %(day)s"
+msgstr "%(day)s egunean ikusita"
+
 #: recap/card.py
 #, fuzzy, python-format
 #| msgid "Appeal of @%(name)s"
@@ -11400,6 +11407,12 @@ msgid "%(counter)s hour watched"
 msgid_plural "%(counter)s hours watched"
 msgstr[0] "Beste %(counter)s"
 msgstr[1] "Beste %(counter)s"
+
+#: recap/descriptions.py
+#, fuzzy, python-format
+#| msgid "Search for a movie or series"
+msgid "The year %(year)s of @%(name)s on MovieBuff, as of %(day)s: %(figures)s."
+msgstr "Bilatu film edo telesail bat"
 
 #: recap/descriptions.py
 #, fuzzy, python-format
@@ -11516,8 +11529,10 @@ msgid "Genres"
 msgstr "Generoa"
 
 #: recap/services.py
-msgid "A year's recap can be made once the year is over."
-msgstr ""
+#, fuzzy
+#| msgid "This decision cannot be appealed."
+msgid "This recap cannot be made yet."
+msgstr "Erabaki horren aurka ezin da helegiterik aurkeztu."
 
 #: recap/services.py
 #, fuzzy
@@ -11628,6 +11643,11 @@ msgid "Your %(year)s recap"
 msgstr ""
 
 #: recap/templates/recap/components/banner.html
+#, python-format
+msgid "Your %(year)s recap stops at %(day)s."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
 #, fuzzy, python-format
 #| msgid "%(counter)s more"
 #| msgid_plural "%(counter)s more"
@@ -11636,6 +11656,10 @@ msgstr "Beste %(counter)s"
 
 #: recap/templates/recap/components/banner.html
 msgid "Your best rated, the faces of your year and a link to share are waiting."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "Update"
 msgstr ""
 
 #: recap/templates/recap/components/banner.html
@@ -11697,13 +11721,6 @@ msgstr "Ikusi %(host)s zerbitzarian"
 #| msgid_plural "%(counter)s more"
 msgid "%(year)s recap"
 msgstr "Beste %(counter)s"
-
-#: recap/templates/recap/manage.html recap/templates/recap/shared.html
-#: users/templates/users/components/year.html
-#, fuzzy, python-format
-#| msgid "seen %(day)s"
-msgid "As of %(day)s"
-msgstr "%(day)s egunean ikusita"
 
 #: recap/templates/recap/manage.html
 #, python-format
@@ -11813,6 +11830,13 @@ msgstr ""
 #| msgid "Found on MovieBuff"
 msgid "Join MovieBuff"
 msgstr "MovieBuff aplikazioan aurkitua"
+
+#: recap/views.py
+#, fuzzy, python-format
+#| msgid "%(counter)s more"
+#| msgid_plural "%(counter)s more"
+msgid "My %(year)s in movies and series, as of %(day)s 🎬"
+msgstr "Beste %(counter)s"
 
 #: recap/views.py
 #, fuzzy, python-format
@@ -12613,7 +12637,7 @@ msgstr "Bilatu ikusteko zerbait"
 
 #: users/templates/users/components/year.html
 #, python-format
-msgid "Your %(year)s recap arrives on 1 January."
+msgid "Your %(year)s recap arrives on 1 December."
 msgstr ""
 
 #: users/templates/users/components/year.html

@@ -1,5 +1,7 @@
 """Reading somebody else's watchlist against one's own, to choose what to watch together."""
 
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -189,6 +191,8 @@ class MemberWatchlistComparisonTests(TestCase):
         self.assertEqual(keys(resp.context["page_obj"].object_list), [f"tv-{self.show.id}"])
         self.assertEqual(resp.context["comparison"]["counts"]["theirs"], 2)
 
+    # Outside the recap's window, whose banner reads more.
+    @patch("recap.context_processors.banner", lambda user, today: None)
     def test_a_comparison_costs_a_fixed_number_of_queries(self):
         for side in ("", "&compare=yours"):
             with self.subTest(side=side):

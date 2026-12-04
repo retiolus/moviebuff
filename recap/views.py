@@ -11,6 +11,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext as _
@@ -24,6 +25,7 @@ from moviebuff.time_zones import counting_days_for
 from moviebuff.visibility import default_for
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
+from moviebuff.year_review import recap_closes_on, recap_opens_on
 from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
 from .descriptions import card_words
@@ -33,11 +35,9 @@ from .selectors import picture_bytes, picture_files
 from .services import (
     can_make,
     can_remake,
-    closes_on,
     dismiss_banner,
     known_year,
     make_recap,
-    opens_on,
     publish_recap,
     revoke_recap,
 )
@@ -76,8 +76,8 @@ def manage(request, year):
             "form": RecapForm(instance=recap),
             "can_make": can_make(year, today),
             "can_remake": can_remake(year, today),
-            "opens_on": opens_on(year),
-            "closes_on": closes_on(year),
+            "opens_on": recap_opens_on(year),
+            "closes_on": recap_closes_on(year),
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
             "publish": _publish_form(request.user, recap),
             "picks": _picks(recap, stories),
@@ -119,9 +119,16 @@ def _publish_form(user, recap) -> PublishForm | None:
     if not offered:
         return None
     usual = shareable(default_for(user))
+    stops_on = recap.stops_on()
+    text = (
+        _("My %(year)s in movies and series, as of %(day)s 🎬")
+        % {"year": recap.year, "day": date_format(stops_on, "j F")}
+        if stops_on
+        else _("My %(year)s in movies and series 🎬") % {"year": recap.year}
+    )
     return PublishForm(
         initial={
-            "text": _("My %(year)s in movies and series 🎬") % {"year": recap.year},
+            "text": text,
             "visibility": usual if usual in offered else offered[0],
         },
         visibilities=offered,
@@ -296,7 +303,7 @@ def shared(request, key):
     card_url = absolute_url(recap.get_card_url()) if recap.card_drawn_at else ""
     # Its days are its owner's, whoever reads it.
     with counting_days_for(recap.user):
-        year = draw(revive(recap.facts))
+        year = draw(revive(recap.facts), recap.stops_on())
     # A recap of public entries leads to the member's shelves, which show a visitor the same titles.
     if recap.audience == Recap.Audience.PUBLIC:
         year["shelf"] = reverse("actor", args=[recap.user.username]) + "?tab=watched"

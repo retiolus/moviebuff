@@ -449,6 +449,8 @@ class ReportCacheTests(HealthTestCase):
         cache.clear()
         self.assertContains(the_page(self.client), "second.example")
 
+    # Outside the recap's window, whose banner reads more.
+    @patch("recap.context_processors.banner", lambda user, today: None)
     def test_the_page_costs_a_bounded_number_of_queries(self):
         self.client.force_login(a_superuser())
         the_page(self.client)

@@ -1,5 +1,7 @@
 """The page itself: what it lists, what the filter narrows, and when it is read."""
 
+from unittest.mock import patch
+
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -228,6 +230,8 @@ class ServerTabTests(TestCase):
         self.assertContains(response, 'aria-current="page"')
         self.assertContains(response, self.TAB)
 
+    # Outside the recap's window, whose banner reads more.
+    @patch("recap.context_processors.banner", lambda user, today: None)
     def test_the_page_reads_a_fixed_number_of_queries_however_many_piles(self):
         for n in range(3):
             other = a_post(self.alice)

@@ -1,4 +1,4 @@
-/* The January banner announcing last year's recap, with the same tokens in either theme. */
+/* The banner announcing a year's recap. */
 
 .recap-banner {
     position: relative;
@@ -58,6 +58,14 @@
 .recap-banner-go { flex: none; font-weight: 600; color: var(--mb-accent-strong); }
 
 .recap-banner-close { position: absolute; top: 0.85rem; right: 0.85rem; }
+
+/* The dark theme's accents are light: the banner keeps a deep ground and white words. */
+[data-bs-theme=dark] .recap-banner {
+    background: linear-gradient(115deg, var(--mb-accent-tint), var(--mb-accent-edge) 55%, var(--mb-accent));
+    color: var(--mb-inverse-ink);
+}
+
+[data-bs-theme=dark] .recap-banner-go { color: var(--mb-accent-tint); }
 
 @media (max-width: 575.98px) {
     .recap-banner-go { width: 100%; }

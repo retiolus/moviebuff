@@ -31,7 +31,7 @@ def draw_card(recap_id: int, made_at: str, language: str = "") -> bool:
     posters = Posters()
     try:
         with translation.override(language), counting_days_for(recap.user):
-            page = draw(revive(recap.facts))
+            page = draw(revive(recap.facts), recap.stops_on())
         images = read_posters(chosen_titles(page), posters, POSTERS)
         card = render(card_svg(recap.user, page, images, language))
     except Exception:
