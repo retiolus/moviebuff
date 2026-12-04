@@ -17,7 +17,8 @@ from moviebuff.viewings import (
 )
 from moviebuff.visibility import default_for
 
-from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
+from ..airing import episode_out, season_started
+from ..models import TvEpisode, TvProgress, TvSeason, TvWatch, subject_field
 from ..selectors import logged_watch, released_episodes_under
 from .completion import carry_completion_up, finish_already_said
 from .notes import said
@@ -110,12 +111,16 @@ def tick_in_a_run(
 
 
 def has_aired(subject) -> bool:
-    """Whether the catalogue says this has come out yet.
+    """Whether the catalogue says this has come out yet; see :mod:`tv.airing`.
 
-    A missing date counts as out; only the subject's own date is read, never its children's.
+    A series without a date counts as out.
     """
-    aired_on = subject.first_air_date if isinstance(subject, TvShow) else subject.air_date
-    return aired_on is None or aired_on <= timezone.localdate()
+    today = timezone.localdate()
+    if isinstance(subject, TvEpisode):
+        return episode_out(subject, today)
+    if isinstance(subject, TvSeason):
+        return season_started(subject, today)
+    return subject.first_air_date is None or subject.first_air_date <= today
 
 
 def may_be_logged(subject) -> bool:
@@ -123,9 +128,9 @@ def may_be_logged(subject) -> bool:
 
     Only an episode, before it airs: a season or a series is ticked through episodes already aired.
     """
-    if not isinstance(subject, TvEpisode):
+    if not isinstance(subject, TvEpisode) or subject.air_date is None:
         return has_aired(subject)
-    return subject.air_date is None or subject.air_date <= logging_horizon()
+    return subject.air_date <= logging_horizon()
 
 
 def set_watched(

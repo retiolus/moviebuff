@@ -1,8 +1,11 @@
 """The watched picker writes what it is told and cleans up what it takes back."""
 
+import datetime
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import progress_state
@@ -142,10 +145,21 @@ class DetailPageControlsTests(TestCase):
         # The whole show watched, then a season airs: the finished show surfaces
         # the gap instead of silently reading complete.
         episode = self.season.episodes.get()
-        set_watched(self.user, self.show, episodes_watched=[episode])
-        TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
+        week = datetime.timedelta(days=7)
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=[episode],
+            watched_date=timezone.now() - week,
+        )
+        TvSeason.objects.create(
+            show=self.show,
+            season_number=2,
+            episode_count=3,
+            air_date=timezone.localdate() - datetime.timedelta(days=1),
+        )
         response = self.client.get(self.show.get_absolute_url())
-        self.assertContains(response, "new episode")
+        self.assertContains(response, "3 new episodes")
 
     def test_a_fully_watched_season_reads_as_watched_and_offers_a_rewatch(self):
         episode = self.season.episodes.get()

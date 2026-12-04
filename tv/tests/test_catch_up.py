@@ -1,6 +1,7 @@
 """Catching up on what aired since a series was marked watched."""
 
 import datetime
+import re
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -8,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.selectors import new_episodes_for, season_progress, show_progress
+from tv.selectors import claims_whole, new_episodes_for, season_progress, show_progress
 from tv.services.viewings import set_watched
 
 
@@ -63,6 +64,31 @@ class CatchUpTests(TestCase):
         self.assertNotIn("S01E02", body)
         self.assertNotIn("S01E05", body)
         self.assertEqual(body.count(" checked"), 2)
+
+    def test_the_banner_counts_what_the_dialog_lists_and_nothing_still_to_come(self):
+        # (next season's day, episodes TMDB counts in it) → what the dialog lists;
+        # its second episode is undated, and TMDB may count more than are catalogued.
+        today = timezone.localdate()
+        ahead, behind = today + datetime.timedelta(days=30), today - datetime.timedelta(days=1)
+        cases = [
+            (ahead, 2, ["S01E03", "S01E04"]),
+            (behind, 2, ["S01E03", "S01E04", "S02E01", "S02E02"]),
+            (behind, 4, ["S01E03", "S01E04", "S02E01", "S02E02"]),
+        ]
+        two = TvSeason.objects.create(show=self.show, season_number=2)
+        first = TvEpisode.objects.create(season=two, episode_number=1)
+        TvEpisode.objects.create(season=two, episode_number=2)
+        for day, declared, listed in cases:
+            with self.subTest(day=day, declared=declared):
+                TvSeason.objects.filter(pk=two.pk).update(air_date=day, episode_count=declared)
+                TvEpisode.objects.filter(pk=first.pk).update(air_date=day)
+
+                body = self.client.get(self.url, HTTP_HX_REQUEST="true").content.decode()
+
+                self.assertEqual(re.findall(r"S\d\dE\d\d", body), listed)
+                self.assertEqual(new_episodes_for(self.user, self.show), len(listed))
+                # A season still to come is not watched with its series.
+                self.assertEqual(claims_whole(self.user, two), day <= today)
 
     def test_one_of_the_new_episodes_can_be_caught_up_alone(self):
         self.post(self.episodes[2])

@@ -53,6 +53,7 @@ from moviebuff.viewings import (
 from moviebuff.visibility import WatchAgainForm, default_for
 from movies.utils import tmdb_poster_url
 
+from .airing import aired_by
 from .forms import TvCatchUpForm, TvMarkWatchedForm, TvProgressForm, TvWatchForm
 from .models import PROVIDER_TMDB, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from .next_up import season_to_read, still_to_watch
@@ -72,6 +73,7 @@ from .selectors import (
     remote_reviews,
     resolve_subject,
     season_progress,
+    seasons_to_read,
     show_progress,
     subject_history,
     subject_reviews,
@@ -239,9 +241,10 @@ def tv_season(request, show_id, season_number):
 
     episodes = list(season.episodes.order_by("episode_number"))
     logs = episode_logs(request.user, season)
+    out = _out_in(season)
     for episode in episodes:
         episode.own_log = logs.get(episode.id)
-        episode.aired = has_aired(episode)
+        episode.aired = episode.pk in out
         episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w185")
 
     watched, total = season_progress(request.user, season)
@@ -781,24 +784,12 @@ def _to_catch_up(request, subject, came_from):
     )
     reads = request.method == "GET" and may_reach_out(request)
     if not under_way:
-        if reads:
-            _read_unopened_seasons(subject)
+        for season in seasons_to_read(request.user, subject) if reads else ():
+            ensure_season(season.show, season.season_number)
         return episodes_to_catch_up(request.user, subject)
     if reads and (season := season_to_read(request.user, subject)) is not None:
         ensure_season(subject, season.season_number)
     return still_to_watch(request.user, subject)
-
-
-def _read_unopened_seasons(subject):
-    """Read the episodes of a season that has aired but was never opened.
-
-    The banner counts them from the season's declared size; the dialog would come up short.
-    """
-    seasons = [subject] if isinstance(subject, TvSeason) else subject.seasons.all()
-    today = timezone.localdate()
-    for season in seasons:
-        if season.air_date and season.air_date <= today and not season.episodes.exists():
-            ensure_season(season.show, season.season_number)
 
 
 @login_required
@@ -843,14 +834,14 @@ def _picked_episodes(request, subject):
     """
     if isinstance(subject, TvShow):
         chosen = set(request.POST.getlist("season"))
-        today = timezone.localdate()
         watched, unwatched = [], []
         for season in subject.seasons.all():
             if str(season.season_number) in chosen:
                 ensure_season(subject, season.season_number)
                 # Never tick an unaired episode, even in a season ticked whole; leave it out of both
                 # lists so an existing viewing survives a date the broadcaster moved.
-                watched.extend(season.episodes.exclude(air_date__gt=today))
+                out = _out_in(season)
+                watched.extend(e for e in season.episodes.all() if e.pk in out)
             else:
                 unwatched.extend(season.episodes.all())
         return watched, unwatched
@@ -860,10 +851,11 @@ def _picked_episodes(request, subject):
         # A viewing already on the books keeps its box: dropping it into the cleared pile would
         # delete it.
         logged = set(episode_logs(request.user, subject))
+        out = _out_in(subject)
         watched, unwatched = [], []
         for episode in subject.episodes.all():
             # An unaired episode is never ticked: a box left checked on a stale page could log it.
-            pickable = has_aired(episode) or episode.id in logged
+            pickable = episode.pk in out or episode.id in logged
             (watched if pickable and str(episode.pk) in chosen else unwatched).append(episode)
         return watched, unwatched
     return [], []  # an episode is its own viewing; there is nothing under it to pick
@@ -905,7 +897,6 @@ def mark_children(user, subject):
 def _season_children(user, show):
     counts = watched_episode_counts(user, show)
     watched_anything = any(counts.values())
-    today = timezone.localdate()
     rows = []
     for season in show.seasons.order_by("season_number"):
         total = max(season.episode_count, season.episodes.count())
@@ -914,7 +905,7 @@ def _season_children(user, show):
         # Checked when fully watched, or when first marked watched every released season but the
         # specials.
         fully_watched = total > 0 and watched >= total
-        released = season.air_date is not None and season.air_date <= today
+        released = has_aired(season)
         first_mark = not watched_anything and not is_special and total > 0 and released
         rows.append(
             {
@@ -924,7 +915,7 @@ def _season_children(user, show):
                 "is_special": is_special,
                 "watched": watched,
                 "total": total,
-                "aired": has_aired(season),
+                "aired": released,
                 "checked": fully_watched or first_mark,
             }
         )
@@ -934,11 +925,12 @@ def _season_children(user, show):
 def _episode_children(user, season):
     logs = episode_logs(user, season)
     watched_anything = bool(logs)
+    out = _out_in(season)
     rows = []
     for episode in season.episodes.order_by("episode_number"):
         seen = episode.id in logs
         # An episode still to air is never checked by default.
-        aired = has_aired(episode)
+        aired = episode.pk in out
         rows.append(
             {
                 "field": "episode",
@@ -978,6 +970,11 @@ def _mark_initial(user, subject, entry, *, may_be_finished=True):
         half_star = min(max(round(entry.rating * 2) / 2, 0.5), 5.0)
         initial["rating"] = f"{half_star:.1f}"
     return initial
+
+
+def _out_in(season):
+    """The ids of a season's episodes out today."""
+    return aired_by(TvSeason.objects.filter(pk=season.pk), timezone.localdate()).episodes
 
 
 def _episode_label(episode):

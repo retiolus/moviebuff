@@ -6,11 +6,9 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
+from .airing import episode_out, episodes_out, season_out
 from .models import TvEpisode, TvSeason, TvWatch
 from .selectors import progress_includes_specials, watched_moments
-
-# TMDB's word for a series with nothing more to come.
-FINISHED = ("Ended", "Canceled")
 
 
 @dataclass(frozen=True)
@@ -88,10 +86,8 @@ def first_episodes(show_ids) -> dict[int, TvEpisode]:
     for episode in TvEpisode.objects.filter(
         season__show_id__in=show_ids, season__season_number=1, episode_number=1
     ).select_related("season__show"):
-        season = episode.season
-        season_out = _season_out(season.air_date, season.show.status, today)
-        if _is_out(episode.air_date, season_out, today):
-            firsts[season.show_id] = episode
+        if episode_out(episode, today):
+            firsts[episode.season.show_id] = episode
     return firsts
 
 
@@ -129,28 +125,23 @@ def _slots(user, show_ids):
         claimed = claims.get(("season", row["id"]))
         special = row["season_number"] == 0
         rows = slots.setdefault(row["show_id"], [])
-        season_out = _season_out(row["air_date"], row["show__status"], today)
-        if episodes.get(row["id"]):
-            for pk, air_date in episodes[row["id"]]:
-                covered = claimed is not None and (air_date is None or air_date <= claimed)
-                out = _is_out(air_date, season_out, today)
-                # Past an episode still to air, an undated one is still to air too.
-                season_out = season_out and out
-                rows.append(_Slot(row["id"], pk, 1, pk in ticked or covered, out, special))
-        elif row["air_date"] is not None and row["air_date"] <= today and row["episode_count"]:
-            covered = claimed is not None and row["air_date"] <= claimed
+        status = row["show__status"]
+        catalogued = episodes.get(row["id"], [])
+        if catalogued:
+            dates = [air_date for _, air_date in catalogued]
+            out = episodes_out(dates, season_out(row["air_date"], status, today), today)
+            # A claim covers what was out on its day.
+            covered = (
+                episodes_out(dates, season_out(row["air_date"], status, claimed), claimed)
+                if claimed is not None
+                else [False] * len(dates)
+            )
+            for (pk, _), is_out, was_out in zip(catalogued, out, covered, strict=True):
+                rows.append(_Slot(row["id"], pk, 1, pk in ticked or was_out, is_out, special))
+        elif season_out(row["air_date"], status, today) and row["episode_count"]:
+            covered = claimed is not None and season_out(row["air_date"], status, claimed)
             rows.append(_Slot(row["id"], None, row["episode_count"], covered, True, special))
     return slots
-
-
-def _season_out(air_date, show_status, today):
-    """Whether a season is out; an undated one only once its series has ended."""
-    return show_status in FINISHED if air_date is None else air_date <= today
-
-
-def _is_out(air_date, season_out, today):
-    """An episode is out on its day; an undated one with its season."""
-    return air_date <= today if air_date is not None else season_out
 
 
 def _ahead(slots):

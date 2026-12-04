@@ -35,8 +35,26 @@ class HasAiredTests(TestCase):
         # for the whole of the evening somebody actually watched it.
         self.assertTrue(has_aired(self._episode(self.today)))
 
-    def test_an_episode_with_no_air_date_counts_as_out(self):
-        self.assertTrue(has_aired(self._episode(None)))
+    def test_an_episode_with_no_air_date_is_out_with_its_season(self):
+        # (season's day, series' status, the episode before) → whether the undated one is out
+        before = self.today - timedelta(days=3)
+        ahead = self.today + timedelta(days=3)
+        cases = [
+            (before, "Returning Series", None, True),
+            (ahead, "Returning Series", None, False),
+            (None, "Returning Series", None, False),
+            (None, "Ended", None, True),
+            (None, "", None, True),
+            (before, "Returning Series", ahead, False),
+        ]
+        for tmdb_id, (season_day, status, first_day, out) in enumerate(cases, start=100):
+            with self.subTest(season_day=season_day, status=status, first_day=first_day):
+                show = TvShow.objects.create(tmdb_id=tmdb_id, title="The Pitt", status=status)
+                season = TvSeason.objects.create(show=show, season_number=3, air_date=season_day)
+                TvEpisode.objects.create(season=season, episode_number=1, air_date=first_day)
+                undated = TvEpisode.objects.create(season=season, episode_number=2)
+
+                self.assertEqual(has_aired(undated), out)
 
     def test_a_season_and_a_show_are_read_on_their_own_dates(self):
         ahead = self.today + timedelta(days=10)
@@ -166,12 +184,15 @@ class ThePagesOfferNothingTests(TestCase):
         self.client.force_login(self.user)
 
     def test_a_season_page_draws_no_tick_beside_an_episode_still_to_come(self):
+        # Undated, after one still to air: still to air as well.
+        undated = TvEpisode.objects.create(season=self.season, episode_number=50)
+
         body = self.client.get(self.season.get_absolute_url()).content.decode()
 
         offered = reverse("tv_quick_watch", args=["episode", self.aired.id])
-        withheld = reverse("tv_quick_watch", args=["episode", self.unaired.id])
         self.assertIn(offered, body)
-        self.assertNotIn(withheld, body)
+        for episode in (self.unaired, undated):
+            self.assertNotIn(reverse("tv_quick_watch", args=["episode", episode.id]), body)
 
     def test_an_unaired_episodes_own_page_offers_no_way_to_mark_it(self):
         body = self.client.get(self.unaired.get_absolute_url()).content.decode()

@@ -20,6 +20,7 @@ from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, day_in, last_mom
 from moviebuff.viewings import grade_holder
 from moviebuff.visibility import narrowed, readable
 
+from .airing import Aired, aired_by, seasons_started
 from .models import (
     PROVIDER_TMDB,
     PROVIDER_TMDB_EPISODE,
@@ -749,15 +750,18 @@ def watched_moments(user, show_ids) -> dict[tuple[str, int], datetime.date]:
         days[key] = (
             day_in(last_moment_of(*dated), dated[2]) if dated else timezone.localdate(updated_at)
         )
+    if not any(kind == "show" for kind, _ in days):
+        return days
     specials = progress_includes_specials(user)
-    for season_id, show_id, number in TvSeason.objects.filter(show_id__in=show_ids).values_list(
-        "id", "show_id", "season_number"
-    ):
+    seasons = TvSeason.objects.filter(show_id__in=show_ids)
+    # A season still to come is not watched, whatever its series says.
+    started = seasons_started(seasons, timezone.localdate())
+    for season_id, show_id, number in seasons.values_list("id", "show_id", "season_number"):
         own = standings.get(("season", season_id))
         # A season's own word, watched or set by hand, outranks its series'.
         if own is not None and (own[0] == TvProgress.WATCHED or not own[1]):
             continue
-        if ("show", show_id) in days and (number != 0 or specials):
+        if ("show", show_id) in days and (number != 0 or specials) and season_id in started:
             days[("season", season_id)] = days[("show", show_id)]
     return days
 
@@ -781,36 +785,10 @@ def _seasons_under(user, subject):
     return seasons
 
 
-def _out_by(seasons, cutoff):
-    """Count the episodes of ``seasons`` that had come out by ``cutoff``.
-
-    An undated episode counts as out, an undated season does not.
-    """
-    rows = TvEpisode.objects.filter(season__in=seasons)
-    ingested = dict(rows.values("season").annotate(n=Count("pk")).values_list("season", "n"))
-    out = dict(
-        rows.filter(Q(air_date__isnull=True) | Q(air_date__lte=cutoff))
-        .values("season")
-        .annotate(n=Count("pk"))
-        .values_list("season", "n")
-    )
-    counted = 0
-    for season_id, air_date, declared in seasons.values_list("id", "air_date", "episode_count"):
-        if ingested.get(season_id):
-            counted += out.get(season_id, 0)
-        elif air_date is not None and air_date <= cutoff:
-            counted += declared
-    return counted
-
-
-def _ticked(user, seasons, **only):
-    """Count the episodes of these seasons the member has logged one by one, once they are out.
-
-    An episode seen at a press screening counts on the day it airs, as the total does.
-    """
-    aired = Q(episode__air_date__isnull=True) | Q(episode__air_date__lte=timezone.localdate())
+def _ticked(user, episode_ids):
+    """Count the episodes among ``episode_ids`` the member has logged one by one."""
     return (
-        TvWatch.objects.filter(aired, user=user, episode__season__in=seasons, **only)
+        TvWatch.objects.filter(user=user, episode__in=episode_ids)
         .values("episode")
         .distinct()
         .count()
@@ -830,76 +808,68 @@ def claims_whole(user, subject) -> bool:
     return _claimed_whole_on(user, subject) is not None
 
 
-def _progress_under(user, subject):
-    """Return how many episodes of ``subject`` count as watched.
-
-    A viewing claims everything out on its day, and only when the standing says watched.
-    """
-    seasons = _seasons_under(user, subject)
-    if not user.is_authenticated or seasons is None:
-        return 0
-    claimed_day = _claimed_whole_on(user, subject)
-    if claimed_day is None:
-        return _ticked(user, seasons)
-    return _out_by(seasons, claimed_day) + _ticked(user, seasons, episode__air_date__gt=claimed_day)
-
-
-def new_episodes_for(user, subject):
-    """Count what has come out under ``subject`` since the member marked it watched.
-
-    Not episodes still to come, nor a subject nobody marked or one still being worked through.
-    """
+def _aired_since_claim(user, subject) -> tuple[Aired | None, Aired | None]:
+    """What is out under ``subject`` today, and what was on the day the member claimed it whole."""
     seasons = _seasons_under(user, subject)
     if seasons is None:
-        return 0
-    claimed_on = _claimed_whole_on(user, subject)
-    if claimed_on is None:
-        return 0
-    return max(0, _out_total(seasons) - _progress_under(user, subject))
+        return None, None
+    now = aired_by(seasons, timezone.localdate())
+    claimed_day = _claimed_whole_on(user, subject) if user.is_authenticated else None
+    return now, None if claimed_day is None else aired_by(seasons, claimed_day)
 
 
-def episodes_to_catch_up(user, subject):
-    """List what came out since the member marked ``subject`` watched and is not logged.
+def _progress_under(user, now, then):
+    """Return how many episodes count as watched: every one out on the claimed day, and ticks.
 
-    The rows behind :func:`new_episodes_for`'s count; the catch-up dialog offers them one by one.
+    A tick counts once its episode is out, an episode seen at a press screening on the day it airs.
     """
-    seasons = _seasons_under(user, subject)
-    claimed_day = _claimed_whole_on(user, subject) if seasons is not None else None
-    if claimed_day is None:
-        return []
+    if not user.is_authenticated or now is None:
+        return 0
+    if then is None:
+        return _ticked(user, now.episodes)
+    return then.count + _ticked(user, now.episodes - then.episodes)
+
+
+def _catch_up_rows(user, now, then):
     return list(
-        TvEpisode.objects.filter(
-            season__in=seasons,
-            air_date__gt=claimed_day,
-            air_date__lte=timezone.localdate(),
-        )
+        TvEpisode.objects.filter(pk__in=now.episodes - then.episodes)
         .exclude(watches__user=user)
         .select_related("season__show")
         .order_by("season__season_number", "episode_number")
     )
 
 
-def _out_total(seasons):
-    """Count the episodes of ``seasons`` that are out today.
+def new_episodes_for(user, subject):
+    """Count what has come out under ``subject`` since the member marked it watched, unlogged.
 
-    TMDB's count or the catalogued rows if more, less the rows dated ahead.
+    The rows :func:`episodes_to_catch_up` lists, and those of the seasons it reads in first.
     """
-    today = timezone.localdate()
-    rows = seasons.annotate(
-        ingested=Count("episodes"),
-        ahead=Count("episodes", filter=Q(episodes__air_date__gt=today)),
-    ).values("air_date", "episode_count", "ingested", "ahead")
-    counted = 0
-    for row in rows:
-        if not row["ingested"] and row["air_date"] is not None and row["air_date"] > today:
-            continue
-        counted += max(row["episode_count"], row["ingested"]) - row["ahead"]
-    return counted
+    now, then = _aired_since_claim(user, subject)
+    if then is None:
+        return 0
+    unread = sum(now.uncatalogued[pk] for pk in now.unread if pk not in then.unread)
+    return len(_catch_up_rows(user, now, then)) + unread
 
 
-def _progress_and_total(user, seasons, subject):
-    watched = _progress_under(user, subject)
-    return watched, max(watched, _out_total(seasons))
+def episodes_to_catch_up(user, subject):
+    """List what came out since the member marked ``subject`` watched and is not logged."""
+    now, then = _aired_since_claim(user, subject)
+    return [] if then is None else _catch_up_rows(user, now, then)
+
+
+def seasons_to_read(user, subject) -> list[TvSeason]:
+    """The seasons whose episodes :func:`new_episodes_for` counts without a row to list them."""
+    now, then = _aired_since_claim(user, subject)
+    if then is None:
+        return []
+    unread = [pk for pk in now.unread if pk not in then.unread]
+    return list(TvSeason.objects.filter(pk__in=unread).select_related("show"))
+
+
+def _progress_and_total(user, subject):
+    now, then = _aired_since_claim(user, subject)
+    watched = _progress_under(user, now, then)
+    return watched, max(watched, now.count)
 
 
 def season_progress(user, season):
@@ -907,7 +877,7 @@ def season_progress(user, season):
 
     The total is TMDB's count, not the catalogued rows (episodes ingest lazily), less unaired.
     """
-    return _progress_and_total(user, TvSeason.objects.filter(pk=season.pk), season)
+    return _progress_and_total(user, season)
 
 
 def show_progress(user, show):
@@ -915,7 +885,7 @@ def show_progress(user, show):
 
     Summed season by season as :func:`season_progress` does; specials follow the member's setting.
     """
-    return _progress_and_total(user, _seasons_under(user, show), show)
+    return _progress_and_total(user, show)
 
 
 def progress_includes_specials(user):
@@ -1138,7 +1108,7 @@ def watchlist_shows(user, visible: tuple[str, ...] | None = None):
 def episodes_between(show_ids, start, end, *, include_specials=False):
     """Every episode of these series airing within a window, in airing order.
 
-    An undated episode is left out here, though elsewhere it counts as out.
+    An undated episode is left out: it has no day to fall on.
     """
     if not show_ids:
         return []
@@ -1159,15 +1129,12 @@ def episodes_between(show_ids, start, end, *, include_specials=False):
 
 
 def released_episodes_under(subject):
-    """Every episode of a container that has come out, in airing order.
-
-    An undated episode counts as out; one dated ahead never does.
-    """
-    today = timezone.localdate()
+    """Every episode of a container that has come out, in airing order."""
     if isinstance(subject, TvSeason):
-        episodes = TvEpisode.objects.filter(season=subject)
+        seasons = TvSeason.objects.filter(pk=subject.pk)
     elif isinstance(subject, TvShow):
-        episodes = TvEpisode.objects.filter(season__show=subject)
+        seasons = TvSeason.objects.filter(show=subject)
     else:
         return []
-    return list(episodes.exclude(air_date__gt=today))
+    out = aired_by(seasons, timezone.localdate()).episodes
+    return list(TvEpisode.objects.filter(season__in=seasons, pk__in=out))

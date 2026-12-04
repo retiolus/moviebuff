@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.next_up import next_up, season_to_read, still_to_watch
+from tv.selectors import episodes_to_catch_up
 from users.models import get_or_create_profile
 
 
@@ -95,6 +96,24 @@ class NextUpTests(TestCase):
                 found = self.found()
 
                 self.assertEqual(found.episode if found else None, first if offered else None)
+
+    def test_a_claim_covers_what_was_out_on_its_day_as_the_catch_up_does(self):
+        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
+        TvWatch.objects.create(
+            user=self.user,
+            show=self.show,
+            watched_date=timezone.now() - datetime.timedelta(days=10),
+        )
+        three = TvSeason.objects.create(
+            show=self.show, season_number=3, episode_count=2, air_date=_days(-2)
+        )
+        first = TvEpisode.objects.create(season=three, episode_number=1, air_date=_days(-2))
+        undated = TvEpisode.objects.create(season=three, episode_number=2)
+
+        listed = still_to_watch(self.user, self.show)
+
+        self.assertEqual(listed, [self.s2[2], first, undated])
+        self.assertEqual(episodes_to_catch_up(self.user, self.show), listed)
 
     def test_a_season_watched_whole_speaks_for_its_episodes(self):
         TvProgress.objects.create(user=self.user, season=self.one, state=TvProgress.WATCHED)

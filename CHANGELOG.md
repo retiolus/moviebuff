@@ -36,6 +36,9 @@
 - A series without a usual episode length on TMDB takes its latest episode's.
 - A Jellyfin import dates each episode by the day it was played, not its season's last day.
 - Movies brought by an import or a media server are read whole from TMDB, length and genres included.
+- Undated episodes of a season still to come no longer count as out, new or tickable.
+- Catch up shows only when it has episodes to list, and lists every episode it counts.
+- A season still to come no longer reads as watched with its series.
 
 ### Upgrading
 
