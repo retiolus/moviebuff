@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 17:13+0100\n"
+"POT-Creation-Date: 2026-12-05 18:02+0100\n"
 "PO-Revision-Date: 2026-11-30 04:30+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -9246,7 +9246,8 @@ msgid "Your %(year)s in movies and series"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/landing.html
-msgid "Bring your history and see your recap in minutes. No account needed."
+#: recap/templates/recap/guest_door.html
+msgid "Bring your history and see your recap, no account needed."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/landing.html
@@ -11406,10 +11407,6 @@ msgstr ""
 msgid "Your year in movies and series from your Letterboxd, Trakt, MyAnimeList, Plex or Jellyfin history. Free, no account needed."
 msgstr ""
 
-#: recap/templates/recap/guest_door.html
-msgid "Bring your history and see your recap, no account needed."
-msgstr ""
-
 #: recap/templates/recap/manage.html
 #, python-format
 msgid "%(year)s recap"
@@ -11488,7 +11485,7 @@ msgid "Your year deserves its recap too"
 msgstr ""
 
 #: recap/templates/recap/shared.html
-msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex, and your recap is ready at once. Free and without ads."
+msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex and see your recap. Free and without ads."
 msgstr ""
 
 #: recap/templates/recap/shared.html

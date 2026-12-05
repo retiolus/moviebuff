@@ -31,7 +31,7 @@
     <div class="col-md-7 p-4 p-lg-5">
       <p class="small fw-semibold text-uppercase recap-join-kicker mb-2"><i class="bi bi-film me-1" aria-hidden="true"></i>MovieBuff</p>
       <h2 class="h3 fw-bold mb-2">{% translate "Your year deserves its recap too" %}</h2>
-      <p class="text-body-secondary mb-3">{% translate "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex, and your recap is ready at once. Free and without ads." %}</p>
+      <p class="text-body-secondary mb-3">{% translate "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex and see your recap. Free and without ads." %}</p>
       <ul class="list-unstyled d-flex flex-wrap gap-2 mb-4" aria-hidden="true">{% for service in services %}{% if service.logo %}<li><img class="rounded" src="{% static service.logo %}" alt="" width="28" height="28"></li>{% endif %}{% endfor %}</ul>
       {% guest_recap_year as door_open %}
       <div{% if door_open %} class="d-grid d-sm-flex gap-2"{% endif %}>

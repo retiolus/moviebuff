@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 17:13+0100\n"
+"POT-Creation-Date: 2026-12-05 18:02+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9244,8 +9244,9 @@ msgid "Your %(year)s in movies and series"
 msgstr "Votre %(year)s en films et séries"
 
 #: moviebuff/templates/moviebuff/landing.html
-msgid "Bring your history and see your recap in minutes. No account needed."
-msgstr "Apportez votre historique et voyez votre récap en quelques minutes. Sans compte."
+#: recap/templates/recap/guest_door.html
+msgid "Bring your history and see your recap, no account needed."
+msgstr "Apportez votre historique et voyez votre récap, sans compte."
 
 #: moviebuff/templates/moviebuff/landing.html
 msgid "See my recap"
@@ -11404,10 +11405,6 @@ msgstr "Votre bilan %(year)s"
 msgid "Your year in movies and series from your Letterboxd, Trakt, MyAnimeList, Plex or Jellyfin history. Free, no account needed."
 msgstr "Votre année en films et séries, depuis votre historique Letterboxd, Trakt, MyAnimeList, Plex ou Jellyfin. Gratuit, sans compte."
 
-#: recap/templates/recap/guest_door.html
-msgid "Bring your history and see your recap, no account needed."
-msgstr "Apportez votre historique et voyez votre récap, sans compte."
-
 #: recap/templates/recap/manage.html
 #, python-format
 msgid "%(year)s recap"
@@ -11486,8 +11483,8 @@ msgid "Your year deserves its recap too"
 msgstr "Votre année mérite aussi son récap"
 
 #: recap/templates/recap/shared.html
-msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex, and your recap is ready at once. Free and without ads."
-msgstr "Amenez votre historique de Letterboxd, Trakt, MyAnimeList, Jellyfin ou Plex, et votre récap est prêt tout de suite. Gratuit et sans publicité."
+msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex and see your recap. Free and without ads."
+msgstr "Amenez votre historique de Letterboxd, Trakt, MyAnimeList, Jellyfin ou Plex et voyez votre récap. Gratuit et sans publicité."
 
 #: recap/templates/recap/shared.html
 msgid "Try it without an account"

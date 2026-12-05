@@ -6,6 +6,10 @@
 
 - A recap's pictures show MovieBuff's logo and the server's address.
 
+### Fixed
+
+- The front page no longer promises a recap within minutes, before any history is exported.
+
 ## 0.6.0 — 2026-12-05
 
 ### Added
