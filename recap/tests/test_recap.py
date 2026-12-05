@@ -155,10 +155,15 @@ class ReadingTests(TestCase):
             shared, "The year 2025 of @omar on MovieBuff, as of 3 December: 5 movies"
         )
         page = draw(revive(recap.facts), recap.stops_on())
-        self.assertIn(">As of 3 December<", card_svg(self.user, page, [], "en"))
+        card = card_svg(self.user, page, [], "en")
+        self.assertIn(">As of 3 December<", card)
         with mock.patch("recap.card.poster", return_value=None):
             summary = dict(story_svgs(self.user, page, Posters(), "en"))["summary"]
         self.assertIn(">@omar · 2025 · As of 3 December<", summary)
+        # Shared on its own, a picture still says where the server is.
+        host = urlparse(absolute_url("/")).hostname
+        self.assertIn(f">{host}<", card)
+        self.assertIn(f">{host}<", summary)
         self.client.force_login(self.user)
         manage = self.client.get(reverse("recap_manage", args=[YEAR]))
         self.assertContains(manage, "My 2025 in movies and series, as of 3 December")

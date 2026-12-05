@@ -6,10 +6,14 @@ The renderer is handed every poster beforehand and fetches nothing.
 from __future__ import annotations
 
 import base64
+from functools import cache
 from itertools import islice
 from pathlib import Path
+from urllib.parse import urlparse
 
 import resvg_py
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
 from django.utils import translation
 from django.utils.formats import date_format
@@ -22,6 +26,39 @@ from moviebuff.catalogue_language import genre_name
 FONTS = Path(__file__).resolve().parent / "fonts"
 POSTERS = 6
 WIDTH, HEIGHT = 1200, 630
+# Inter's bold glyphs average about six tenths of their size across.
+GLYPH = 0.6
+# The room the server's name has on the card's top line, beside the date of a year still running.
+HOST_ROOM = 446
+
+
+def fit(text: str, width: float, size: float) -> int:
+    """The largest font size up to ``size`` that keeps ``text`` within ``width``."""
+    return int(min(size, width / (GLYPH * max(len(text), 1))))
+
+
+def _width(text: str, size: float) -> float:
+    """What ``text`` takes across at ``size``, with the gap after it; nothing for no text."""
+    return GLYPH * len(text) * size + 24 if text else 0
+
+
+@cache
+def static_picture(path: str) -> str:
+    """The SVG among the static files at ``path`` as a data address, or ``""``."""
+    found = finders.find(path)
+    if not found:
+        return ""
+    return f"data:image/svg+xml;base64,{base64.b64encode(Path(found).read_bytes()).decode()}"
+
+
+def mark() -> str:
+    """MovieBuff's logo, as drawn on a dark ground."""
+    return static_picture("img/mark-on-dark.svg")
+
+
+def server_host() -> str:
+    """This server's address, printed where a picture shared on its own carries no link."""
+    return urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or ""
 
 
 def poster_path(title) -> str:
@@ -101,6 +138,7 @@ def card_svg(owner, page: dict, images: list[str], language: str) -> str:
             **figure_words(totals),
             "genre": _("Genre of the year: %(genre)s") % {"genre": genre} if genre else "",
             "as_of": as_of(page),
+            "host": server_host(),
         }
         return render_to_string(
             "recap/card.svg",
@@ -110,6 +148,8 @@ def card_svg(owner, page: dict, images: list[str], language: str) -> str:
                 "words": words,
                 "wide": not slots,
                 "behind": images[0] if images else "",
+                "host_size": fit(words["host"], HOST_ROOM - _width(words["as_of"], 20), 28),
+                "mark": mark(),
             },
         )
 

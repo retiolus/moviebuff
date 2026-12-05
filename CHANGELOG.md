@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A recap's pictures show MovieBuff's logo and the server's address.
+
 ## 0.6.0 — 2026-12-05
 
 ### Added

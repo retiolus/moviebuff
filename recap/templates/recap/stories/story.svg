@@ -10,9 +10,8 @@
   {% endblock %}
   {% block body %}{% endblock %}
   <g transform="translate({{ margin }} 1612)">
-    <rect width="38" height="31" rx="5" fill="none" stroke="#ffffff" stroke-width="3.5"/>
-    <rect x="7" width="3.5" height="31" fill="#ffffff"/><rect x="27.5" width="3.5" height="31" fill="#ffffff"/>
-    <text x="54" y="27" font-size="32" font-weight="700" fill="#ffffff">MovieBuff</text>
+    <image href="{{ mark }}" y="-7" width="56" height="46"/>
+    <text x="70" y="27" font-size="{{ host_size }}" font-weight="700" fill="#ffffff">{{ host }}</text>
   </g>
   <text x="984" y="1639" font-size="{{ whose_size }}" fill="#a3a8bb" text-anchor="end">{{ whose }}</text>
 </svg>{% endlocalize %}

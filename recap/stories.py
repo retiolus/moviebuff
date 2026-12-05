@@ -15,7 +15,7 @@ from django.utils.translation import ngettext
 
 from moviebuff.year_titles import stars
 
-from .card import Posters, as_of, figure_words, read_posters
+from .card import GLYPH, Posters, as_of, figure_words, fit, mark, read_posters, server_host
 from .models import Moment
 
 logger = logging.getLogger(__name__)
@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 WIDTH, HEIGHT = 1080, 1920
 MARGIN = 96
 INNER = WIDTH - 2 * MARGIN
-# Inter's bold glyphs average about six tenths of their size across.
-GLYPH = 0.6
+# What the mark and its gap take before the server's name, and the most that name may take.
+MARK, HOST_ROOM = 70, 400
 # What XML refuses to carry, which a title from TMDB may still hold.
 UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 SUMMARY_COLUMNS, SUMMARY_ROWS = 8, 3
@@ -32,11 +32,6 @@ WALL_COLUMNS, WALL_ROWS = 8, 6
 GENRES = 5
 # Bars from the most to the least.
 SHADES = ["#a5a1f8", "#8f8af2", "#7a74ef", "#655fe9", "#524be0", "#4f46e5"]
-
-
-def fit(text: str, width: float, size: float) -> int:
-    """The largest font size up to ``size`` that keeps ``text`` within ``width``."""
-    return int(min(size, width / (GLYPH * max(len(text), 1))))
 
 
 def wrap(text: str, width: float, size: float, most: int = 3) -> list[str]:
@@ -271,7 +266,16 @@ def story_svgs(owner, page: dict, posters: Posters, language: str) -> list[tuple
     drawn = []
     with translation.override(language):
         whose = " · ".join(filter(None, [f"@{owner.username}", str(page["year"]), as_of(page)]))
-        shared = {"y": page, "whose": whose, "whose_size": fit(whose, INNER - 300, 30)}
+        host = server_host()
+        size = fit(host, HOST_ROOM, 32)
+        shared = {
+            "y": page,
+            "host": host,
+            "host_size": size,
+            "mark": mark(),
+            "whose": whose,
+            "whose_size": fit(whose, INNER - MARK - GLYPH * len(host) * size - 40, 30),
+        }
         for moment, lay_out in DRAWN.items():
             try:
                 laid = lay_out(page, posters)
