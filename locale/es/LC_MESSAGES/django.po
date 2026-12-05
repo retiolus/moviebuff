@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:32+0100\n"
+"POT-Creation-Date: 2026-12-05 10:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -2262,7 +2262,7 @@ msgstr ""
 
 #: imports/templates/imports/plex.html
 #: moviebuff/templates/moviebuff/bring_from.html
-#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+#: recap/templates/recap/guest.html
 msgid "Your recap"
 msgstr ""
 
@@ -11395,6 +11395,15 @@ msgstr ""
 #: recap/templates/recap/guest.html
 #, python-format
 msgid "Kept until %(day)s, unless you join."
+msgstr ""
+
+#: recap/templates/recap/guest_door.html
+#, python-format
+msgid "Your %(year)s year in review"
+msgstr ""
+
+#: recap/templates/recap/guest_door.html
+msgid "Your year in movies and series from your Letterboxd, Trakt, MyAnimeList, Plex or Jellyfin history. Free, no account needed."
 msgstr ""
 
 #: recap/templates/recap/guest_door.html

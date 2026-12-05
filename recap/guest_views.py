@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from fedi.utils import absolute_url
 from imports import services as imports
 from imports.models import ImportJob
 from imports.selectors import tiles
@@ -57,6 +58,8 @@ def door(request):
         {
             "tiles": tiles(None, href=visitor_page_url),
             "keeps_time_zone": True,
+            "recap_year": guests.offered_year(timezone.localdate()),
+            "canonical": absolute_url(reverse("guest_recap")),
         },
     )
 

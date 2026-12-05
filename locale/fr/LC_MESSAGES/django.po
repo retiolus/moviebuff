@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:32+0100\n"
+"POT-Creation-Date: 2026-12-05 10:44+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2260,7 +2260,7 @@ msgstr "Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa la
 
 #: imports/templates/imports/plex.html
 #: moviebuff/templates/moviebuff/bring_from.html
-#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+#: recap/templates/recap/guest.html
 msgid "Your recap"
 msgstr "Votre récap"
 
@@ -11394,6 +11394,15 @@ msgstr "Trop peu de visionnages datés en %(year)s pour un récap."
 #, python-format
 msgid "Kept until %(day)s, unless you join."
 msgstr "Gardé jusqu'au %(day)s, sauf si vous vous inscrivez."
+
+#: recap/templates/recap/guest_door.html
+#, python-format
+msgid "Your %(year)s year in review"
+msgstr "Votre bilan %(year)s"
+
+#: recap/templates/recap/guest_door.html
+msgid "Your year in movies and series from your Letterboxd, Trakt, MyAnimeList, Plex or Jellyfin history. Free, no account needed."
+msgstr "Votre année en films et séries, depuis votre historique Letterboxd, Trakt, MyAnimeList, Plex ou Jellyfin. Gratuit, sans compte."
 
 #: recap/templates/recap/guest_door.html
 msgid "Bring your history and see your recap, no account needed."

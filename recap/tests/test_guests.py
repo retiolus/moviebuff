@@ -101,6 +101,13 @@ class GuestRecapTests(TestCase):
                     reverse("guest_recap") in self.client.get(reverse("home")).content.decode(),
                     opened,
                 )
+        # Open, the door is for search engines to find; a service's page is one of its variants.
+        door = self.client.get(reverse("guest_recap")).content.decode()
+        self.assertNotIn("noindex", door)
+        self.assertIn('<meta name="description"', door)
+        self.assertContains(
+            self.client.get(reverse("guest_recap"), {"service": "trakt"}), "noindex"
+        )
         SignUpSettings.objects.filter(pk=1).update(guest_recaps=False)
         self.assertIn(reverse("login"), self.send().url)
         self.assertIsNone(self.guest())
