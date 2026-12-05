@@ -1,0 +1,6 @@
+{% comment %}A visitor's word that their history may be kept, on the form that makes their guest account. Takes `keep_label`, `keep_ticked`, and `keep_for`, the way in it belongs to, for `keep_error`.{% endcomment %}
+<input type="hidden" name="visitor" value="1">
+<div class="form-check mb-3">
+  <label class="form-check-label small"><input class="form-check-input{% if keep_error and keep_road == keep_for %} is-invalid{% endif %}" type="checkbox" name="keep" value="on" required{% if keep_ticked %} checked{% endif %}{% if keep_error and keep_road == keep_for %} aria-describedby="keep-error-{{ keep_for }}"{% endif %}> {{ keep_label }}</label>
+  {% if keep_error and keep_road == keep_for %}<div class="invalid-feedback d-block" id="keep-error-{{ keep_for }}">{{ keep_error }}</div>{% endif %}
+</div>

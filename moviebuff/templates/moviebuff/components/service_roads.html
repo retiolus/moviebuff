@@ -9,4 +9,5 @@
   {% endfor %}
 </details>
 {% endif %}
-<p class="small text-body-secondary mt-3">{% translate "Nothing is added until you have looked at it." %}</p>
+{% comment %}A visitor's import is written without a review, for their recap.{% endcomment %}
+{% if not visitor %}<p class="small text-body-secondary mt-3">{% translate "Nothing is added until you have looked at it." %}</p>{% endif %}

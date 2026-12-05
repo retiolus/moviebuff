@@ -105,7 +105,7 @@
     {% comment %}Handed over once: the script redraws ages from the reader's clock and cannot guess their language.{% endcomment %}
     {% moment_units %}
     <script src="{% static 'js/local_time.js' %}" defer></script>
-    {% if user.is_authenticated %}<script src="{% static 'js/time_zone.js' %}" defer></script>{% endif %}
+    {% if user.is_authenticated or keeps_time_zone %}<script src="{% static 'js/time_zone.js' %}" defer></script>{% endif %}
     <script src="{% static 'js/byline_fit.js' %}" defer></script>
     <script src="{% static 'js/post_menu.js' %}" defer></script>
     <script src="{% static 'js/card_open.js' %}" defer></script>

@@ -17,6 +17,7 @@ from imports.sources import sources
 from lists.models import List
 from moviebuff.catalogues import MOVIE
 from moviebuff.service_tiles import Tile
+from users.guests import is_guest
 
 # Titles, or whole series, drawn at a time in each part of the review.
 REVIEW_PAGE = 50
@@ -222,11 +223,11 @@ def latest_job_of(user, sources) -> ImportJob | None:
     return user.import_jobs.filter(source__in=keys).order_by("-created_at", "-pk").first()
 
 
-def tiles(user) -> list[Tile]:
+def tiles(user, *, href=None) -> list[Tile]:
     """Return one tile per service a history can be brought from, in picker order, with the last
-    import's outcome.
+    import's outcome; ``user`` is ``None`` for a visitor, whose tiles lead where ``href`` says.
     """
-    latest = latest_jobs(user)
+    latest = latest_jobs(user) if user is not None else {}
     found: dict[str, Tile] = {}
     newest: dict[str, ImportJob] = {}
     for source in sources():
@@ -237,7 +238,12 @@ def tiles(user) -> list[Tile]:
         if job is not None and (key not in newest or job.created_at > newest[key].created_at):
             newest[key] = job
     return [
-        Tile(key=tile.key, name=tile.name, line=_job_line(newest.get(key)))
+        Tile(
+            key=tile.key,
+            name=tile.name,
+            line=_job_line(newest.get(key)),
+            href=href(key) if href is not None else "",
+        )
         for key, tile in found.items()
     ]
 
@@ -260,10 +266,17 @@ def plex_sign_in(user) -> PlexSignIn | None:
     return PlexSignIn.objects.filter(user=user).first()
 
 
-def import_blocked(user) -> str:
-    """Say why the member cannot start an import now, or return an empty string."""
+def import_blocked(user, *, but=None) -> str:
+    """Say why the member cannot start an import now, or return an empty string.
+
+    ``but`` is a job of theirs being started again, which does not stand in its own way.
+    """
     if unfinished_job(user) is not None:
         return _("Finish or discard the import you already have before starting another.")
+    # One history per try: what is read off a server is written without a review.
+    others = user.import_jobs.exclude(pk=getattr(but, "pk", None))
+    if is_guest(user) and others.exists():
+        return _("Your history is already here.")
     sign_in = plex_sign_in(user)
     if sign_in is not None and sign_in.is_reading:
         return _("Your Plex is being read. Its import comes first.")

@@ -129,7 +129,8 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   what the application does not mark public, and `proxy_cache_use_stale updating`, which keeps
   serving a deleted post.
 - **A recap before signing up** is off until a moderator ticks it in Administration › Settings:
-  each visitor's history is then looked up on TMDB with this server's key. Below the box, how
+  each visitor's history is then looked up on TMDB with this server's key, and a visitor reading
+  their Plex or Jellyfin has this server call plex.tv or their server. Below the box, how
   many files one address and everybody may send a day, and how many titles of each are read.
   Behind a bot challenge such as Anubis, keep `/recap/try/` challenged like any page: its form is
   only sent with the token that page hands out.

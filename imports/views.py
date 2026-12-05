@@ -18,9 +18,12 @@ from django.views.decorators.http import require_POST
 from imports import decisions, selectors, services, sources, tasks
 from imports.forms import UploadForm
 from imports.models import ImportItem, ImportJob
+from moviebuff.bring_from import page_url, render_page
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.guest_access import member_or_guest
 from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from moviebuff.viewings import REVIEW_KEPT
+from users.guests import acting, is_guest
 
 # The correction page shows the site's own search page size.
 PER_PAGE = 10
@@ -44,39 +47,49 @@ def _left_out(job) -> list[str]:
 
 def _job_of(request, job_id) -> ImportJob:
     """Return the member's own job, or 404. An id is not an access control."""
-    return get_object_or_404(ImportJob, pk=job_id, user=request.user)
+    return get_object_or_404(ImportJob, pk=job_id, user=acting(request))
 
 
-@login_required
+def _file_service(request) -> str | None:
+    """The service whose page a file was sent from, for a visitor's guest account to be made."""
+    found = sources.source(request.POST.get("source") or "")
+    return found.service_key if found is not None and found.uploaded else None
+
+
+def _job_page(user, job):
+    """Where an import is followed: a guest's recap, or the member's review."""
+    return redirect("guest_recap_yours") if is_guest(user) else redirect("import_review", job.pk)
+
+
+@member_or_guest(opens=_file_service)
 @require_POST
 def start(request):
     """Read an uploaded export and send it off to be looked up."""
+    user = acting(request)
     form = UploadForm(request.POST, request.FILES)
     found = sources.source(form["source"].value() or "")
     if found is None:
         # Nothing on any page posts a source this server cannot read.
         return redirect(f"{reverse('settings')}?tab=import")
     if not form.is_valid():
-        for error in form.errors.values():
-            messages.error(request, error[0])
-        return redirect("bring_from", key=found.service_key)
-    if blocked := selectors.import_blocked(request.user):
+        return render_page(request, found.service_key, status=400, upload_form=form)
+    if blocked := selectors.import_blocked(user):
         messages.error(request, blocked)
-        return redirect("bring_from", key=found.service_key)
+        return redirect(page_url(user, found.service_key))
 
     try:
         job = services.start(
-            request.user,
+            user,
             form.cleaned_data["source"],
             form.cleaned_data["upload"],
             filename=form.cleaned_data["filename"],
         )
     except services.UnreadableExport as error:
-        messages.error(request, str(error))
-        return redirect("bring_from", key=found.service_key)
+        form.add_error("export", str(error))
+        return render_page(request, found.service_key, status=400, upload_form=form)
 
     tasks.queue_scan(job, get_language())
-    return redirect("import_review", job_id=job.pk)
+    return _job_page(user, job)
 
 
 @login_required
@@ -259,21 +272,22 @@ def finish(request, job_id):
     return redirect("import_review", job_id=job.pk)
 
 
-@login_required
+@member_or_guest()
 @require_POST
 def resume(request, job_id):
     """Set a job going again from wherever it stopped: both steps skip settled items."""
     job = _job_of(request, job_id)
+    user = acting(request)
     if job.is_running and not job.is_stalled:
         # Its worker is on it: a second one would write the same rows.
         messages.info(request, _("It is still moving. Nothing was started twice."))
     elif job.state == ImportJob.APPLYING:
         tasks.queue_apply(job, get_language())
-    elif job.state == ImportJob.FAILED and (blocked := selectors.import_blocked(request.user)):
+    elif job.state == ImportJob.FAILED and (blocked := selectors.import_blocked(user, but=job)):
         messages.error(request, blocked)
     elif job.state in (ImportJob.SCANNING, ImportJob.FAILED):
         tasks.queue_scan(job, get_language())
-    return redirect("import_review", job_id=job.pk)
+    return _job_page(user, job)
 
 
 @login_required

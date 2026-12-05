@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:43+0100\n"
+"POT-Creation-Date: 2026-12-05 10:32+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -1896,6 +1896,12 @@ msgstr "Zure zain"
 msgid "In progress"
 msgstr "Abian"
 
+#: imports/selectors.py imports/services.py
+#, fuzzy
+#| msgid "Your tracking is cleared."
+msgid "Your history is already here."
+msgstr "Zure jarraipena garbitu da."
+
 #: imports/selectors.py
 msgid "Your Plex is being read. Its import comes first."
 msgstr ""
@@ -1912,6 +1918,13 @@ msgstr "Fitxategi hori ez da %(source)s zerbitzuaren esportazio bat."
 #: imports/services.py
 msgid "That export holds nothing to import."
 msgstr "Esportazio horrek ez du inportatzeko edukirik."
+
+#: imports/services.py
+#, python-format
+msgid "Only the latest title was read."
+msgid_plural "Only the latest %(count)s titles were read."
+msgstr[0] ""
+msgstr[1] ""
 
 #: imports/services.py
 msgid "Another title in this import was matched to this same movie."
@@ -2365,6 +2378,14 @@ msgstr "Idatzi gogoratzen duzun izenburua"
 #: imports/templates/imports/find.html
 msgid "Nothing came back for that. Try another spelling, or the title in its own language."
 msgstr "Ez da horren emaitzarik aurkitu. Saiatu beste idazkera batekin edo jatorrizko hizkuntzako izenburuarekin."
+
+#: imports/templates/imports/plex.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+#, fuzzy
+#| msgid "Your reply"
+msgid "Your recap"
+msgstr "Zure erantzuna"
 
 #: imports/templates/imports/plex.html
 #, fuzzy
@@ -8358,6 +8379,10 @@ msgstr "Estreinaldi digitala"
 msgid "Physical release"
 msgstr "Euskarri fisikoko estreinaldia"
 
+#: moviebuff/guest_access.py
+msgid "Tick the box to keep your history."
+msgstr ""
+
 #: moviebuff/landing.py
 #, fuzzy
 #| msgctxt "note sentence"
@@ -8781,6 +8806,13 @@ msgstr "Hurrengo fitxak"
 #| msgid "Welcome back"
 msgid "Welcome"
 msgstr "Ongi etorri berriro"
+
+#: moviebuff/templates/moviebuff/bring_from.html
+#, fuzzy
+#| msgctxt "report origin"
+#| msgid "Another server"
+msgid "Another service"
+msgstr "Beste zerbitzari bat"
 
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/service_tiles.html
@@ -11580,32 +11612,11 @@ msgstr "Kartelak"
 msgid "Tick at least one picture."
 msgstr "Markatu gutxienez arau bat."
 
-#: recap/forms.py
-msgid "Tick this box to see your recap."
-msgstr ""
-
-#: recap/forms.py
-#, python-format
-msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
-msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
-msgstr[0] ""
-msgstr[1] ""
-
 #: recap/guest_views.py
 #, fuzzy
 #| msgid "Your tracking is cleared."
 msgid "Your history is erased."
 msgstr "Zure jarraipena garbitu da."
-
-#: recap/guests.py
-#, fuzzy
-#| msgid "That is a lot of sign-ups from one place in an hour. Try again later."
-msgid "That is a lot of imports from one place today. Come back tomorrow."
-msgstr "Leku beretik izen-emate gehiegi egin dira ordu batean. Saiatu berriro geroago."
-
-#: recap/guests.py
-msgid "Too many people are trying this today. Come back tomorrow, or join now."
-msgstr ""
 
 #: recap/models.py
 #, fuzzy
@@ -11640,6 +11651,16 @@ msgstr "Baloratu gabe"
 #| msgid "Genre"
 msgid "Genres"
 msgstr "Generoa"
+
+#: recap/receivers.py
+msgid "Your imported history was not added: you have an import open already."
+msgstr ""
+
+#: recap/receivers.py
+#, fuzzy
+#| msgid "Nothing restricts your account."
+msgid "Your imported history is being added to your account."
+msgstr "Zure kontuak ez du murrizketarik."
 
 #: recap/services.py
 #, fuzzy
@@ -11840,12 +11861,6 @@ msgstr "Beste %(counter)s"
 msgid "in front of the screen"
 msgstr ""
 
-#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
-#, fuzzy
-#| msgid "Your reply"
-msgid "Your recap"
-msgstr "Zure erantzuna"
-
 #: recap/templates/recap/guest.html
 #, fuzzy
 #| msgid "Bring your history across"
@@ -11863,12 +11878,6 @@ msgstr "%(total)s(e)tik %(free)s libre"
 #| msgid "This date could not be read."
 msgid "Your history could not be read."
 msgstr "Ezin izan da data hori irakurri."
-
-#: recap/templates/recap/guest.html
-#, fuzzy
-#| msgid "Start watching"
-msgid "Start again"
-msgstr "Hasi ikusten"
 
 #: recap/templates/recap/guest.html
 #, fuzzy
@@ -11899,13 +11908,6 @@ msgstr ""
 #, python-format
 msgid "Kept until %(day)s, unless you join."
 msgstr ""
-
-#: recap/templates/recap/guest_door.html
-#, fuzzy
-#| msgctxt "report origin"
-#| msgid "Another server"
-msgid "Another service"
-msgstr "Beste zerbitzari bat"
 
 #: recap/templates/recap/guest_door.html
 msgid "Bring your history and see your recap, no account needed."
@@ -12503,6 +12505,23 @@ msgstr "Aplikazioko kodea edo berreskuratzeko kode bat"
 #: users/forms.py users/views_leaving.py users/views_two_factor.py
 msgid "Too many tries. Wait a few minutes and try again."
 msgstr "Saiakera gehiegi. Itxaron minutu batzuk eta saiatu berriro."
+
+#: users/guests.py
+#, python-format
+msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
+msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/guests.py
+#, fuzzy
+#| msgid "That is a lot of sign-ups from one place in an hour. Try again later."
+msgid "That is a lot of imports from one place today. Come back tomorrow."
+msgstr "Leku beretik izen-emate gehiegi egin dira ordu batean. Saiatu berriro geroago."
+
+#: users/guests.py
+msgid "Too many people are trying this today. Come back tomorrow, or join now."
+msgstr ""
 
 #: users/middleware.py
 msgid "Your account is frozen: you can read, but not post, react or follow."

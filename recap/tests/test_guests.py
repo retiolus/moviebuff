@@ -2,18 +2,26 @@
 
 import datetime
 import io
+import re
 import zipfile
 from unittest.mock import Mock, patch
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from imports import services, tasks
+from connections.models import MediaServerConnection
+from connections.tasks import pull_library
+from connections.tests.test_backfill import AN_ADDRESS
+from connections.tests.test_pairing import A_CODE, a_server
+from imports import plex, services, tasks
 from imports.matching import Match
-from imports.models import ImportItem, ImportJob
+from imports.models import ImportItem, ImportJob, PlexSignIn
+from imports.tests.test_plex_flow import FakeAccount, PlexTestCase
 from moderation.models import ModerationAction
 from moderation.selectors_members import member_list
 from moderation.services.local_endings import erase_due_suspensions
@@ -59,14 +67,14 @@ class GuestRecapTests(TestCase):
         matcher.match.side_effect = lambda entry: Match(
             movie=self.movies.get(entry.title), certain=True
         )
-        data = {"source": "letterboxd", "export": export or an_export()}
+        data = {"source": "letterboxd", "export": export or an_export(), "visitor": "1"}
         if keep:
             data["keep"] = "on"
         with (
             patch("imports.services.Matcher", return_value=matcher),
             self.captureOnCommitCallbacks(execute=True),
         ):
-            return self.client.post(reverse("guest_recap_send"), data, REMOTE_ADDR=address)
+            return self.client.post(reverse("import_start"), data, REMOTE_ADDR=address)
 
     def guest(self):
         return get_user_model().objects.filter(userprofile__restriction=Restriction.GUEST).first()
@@ -94,7 +102,14 @@ class GuestRecapTests(TestCase):
                     opened,
                 )
         SignUpSettings.objects.filter(pk=1).update(guest_recaps=False)
-        self.assertEqual(self.send().status_code, 404)
+        self.assertIn(reverse("login"), self.send().url)
+        self.assertIsNone(self.guest())
+        # Open, a member whose session ran out is asked to sign in, never made a guest.
+        SignUpSettings.objects.filter(pk=1).update(guest_recaps=True)
+        signed_out = self.client.post(
+            reverse("import_start"), {"source": "letterboxd", "export": an_export(), "keep": "on"}
+        )
+        self.assertIn(reverse("login"), signed_out.url)
         self.assertIsNone(self.guest())
 
     def test_closed_sign_ups_shut_the_door(self):
@@ -122,25 +137,30 @@ class GuestRecapTests(TestCase):
         self.assertNotIn("shelf", page.context["year"])
         self.assertFalse(page.wsgi_request.user.is_authenticated)
 
-    def test_nothing_is_kept_without_the_visitors_word_or_from_a_file_it_cannot_read(self):
-        wrong = io.BytesIO(b"Name,Year\nHeat,1995")
-        wrong.name = "ratings.csv"
-        for keep, export in ((False, None), (True, wrong)):
-            with self.subTest(keep=keep):
-                self.assertEqual(self.send(keep=keep, export=export).status_code, 400)
-                self.assertIsNone(self.guest())
+    def test_nothing_is_kept_without_the_visitors_word_and_a_wrong_file_costs_no_second_try(self):
+        SignUpSettings.objects.filter(pk=1).update(guest_imports_per_address=1)
+        refused = self.send(keep=False)
+        self.assertContains(refused, "Tick the box to keep your history.", status_code=400)
+        self.assertIsNone(self.guest())
+        for _attempt in range(2):
+            wrong = io.BytesIO(b"Name,Year\nHeat,1995")
+            wrong.name = "ratings.csv"
+            response = self.send(export=wrong)
+            self.assertContains(response, "not a Letterboxd export", status_code=400)
+            self.assertFalse(response.context["user"].is_authenticated)
+        # One guest, made once: the right file still goes through within one import a day.
+        self.assertRedirects(self.send(), reverse("guest_recap_yours"), target_status_code=200)
+        self.assertEqual(
+            get_user_model().objects.filter(userprofile__restriction=Restriction.GUEST).count(), 1
+        )
 
     def test_imports_are_counted_by_address_and_for_the_whole_server(self):
         SignUpSettings.objects.filter(pk=1).update(
             guest_imports_per_address=1, guest_imports_per_day=2
         )
-        self.assertEqual(self.send(address="203.0.113.7").status_code, 302)
-        self.client.cookies.clear()
-        self.assertEqual(self.send(address="203.0.113.7").status_code, 429)
-        self.client.cookies.clear()
-        self.assertEqual(self.send(address="203.0.113.8").status_code, 302)
-        self.client.cookies.clear()
-        self.assertEqual(self.send(address="203.0.113.9").status_code, 429)
+        for address, status in (("1", 302), ("1", 400), ("2", 302), ("3", 400)):
+            self.client.cookies.clear()
+            self.assertEqual(self.send(address=f"203.0.113.{address}").status_code, status)
         self.assertEqual(
             get_user_model().objects.filter(userprofile__restriction=Restriction.GUEST).count(), 2
         )
@@ -152,6 +172,7 @@ class GuestRecapTests(TestCase):
 
         job = ImportJob.objects.get()
         self.assertEqual(job.total, 2)
+        self.assertContains(self.client.get(reverse("guest_recap_yours")), job.shortfall)
         self.assertEqual(set(job.items.values_list("title", flat=True)), {TITLES[-1], TITLES[-2]})
 
     def test_signing_up_takes_the_history_over_and_erases_the_guest(self):
@@ -160,8 +181,9 @@ class GuestRecapTests(TestCase):
 
         response = self.join()
 
-        self.assertRedirects(response, reverse("login"))
         member = get_user_model().objects.get(username="bob")
+        year = urlencode({"next": f"{reverse('actor', args=['bob'])}?tab=year"})
+        self.assertRedirects(response, f"{reverse('login')}?{year}")
         self.assertFalse(get_user_model().objects.filter(pk=guest.pk).exists())
         self.assertEqual(ImportJob.objects.get().user, member)
         self.assertEqual(Watched.objects.filter(user=member).count(), len(TITLES))
@@ -191,7 +213,7 @@ class GuestRecapTests(TestCase):
         self.assertFalse(ModerationAction.objects.exists())
 
     def test_a_sign_up_while_the_history_is_read_or_written_loses_none_of_it(self):
-        with patch("recap.guests.import_tasks.queue_scan"):
+        with patch("imports.views.tasks.queue_scan"):
             self.send()
         self.join()
         member = get_user_model().objects.get(username="bob")
@@ -231,6 +253,43 @@ class GuestRecapTests(TestCase):
         erase_due_suspensions(now=timezone.now() + GUEST_KEPT_FOR + datetime.timedelta(hours=1))
         self.assertIsNone(self.guest())
 
+    def test_signing_in_to_an_account_brings_the_history_in(self):
+        member = get_user_model().objects.create_user("carol", password=A_PASSPHRASE)
+        self.send()
+        guest = self.guest()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("login"), {"username": "carol", "password": A_PASSPHRASE})
+
+        self.assertFalse(get_user_model().objects.filter(pk=guest.pk).exists())
+        self.assertEqual(Watched.objects.filter(user=member).count(), len(TITLES))
+
+    def test_a_refused_file_behind_other_ways_unfolds_them(self):
+        wrong = io.BytesIO(b"{}")
+        wrong.name = "history.json"
+        with patch("imports.services.Matcher"):
+            response = self.client.post(
+                reverse("import_start"),
+                {"source": "tautulli", "export": wrong, "keep": "on", "visitor": "1"},
+            )
+
+        self.assertContains(response, '<details class="svc-fold" open', status_code=400)
+
+    def test_a_failed_import_is_started_again_by_its_visitor(self):
+        with patch("imports.views.tasks.queue_scan"):
+            self.send()
+        ImportJob.objects.update(state=ImportJob.FAILED, last_error="TMDB is out")
+        self.assertContains(
+            self.client.get(reverse("guest_recap_yours")),
+            reverse("import_resume", args=[ImportJob.objects.get().pk]),
+        )
+
+        with patch("imports.views.tasks.queue_scan") as again:
+            response = self.client.post(reverse("import_resume", args=[ImportJob.objects.get().pk]))
+
+        again.assert_called_once()
+        self.assertRedirects(response, reverse("guest_recap_yours"), fetch_redirect_response=False)
+
     def test_a_visitor_erases_their_history_at_once(self):
         self.send()
 
@@ -240,3 +299,164 @@ class GuestRecapTests(TestCase):
         self.assertIsNone(self.guest())
         self.assertFalse(Watched.objects.exists())
         self.assertRedirects(self.client.get(reverse("guest_recap_yours")), reverse("guest_recap"))
+
+
+@override_settings(REGISTRATION_MODE="open")
+class GuestPlexTests(PlexTestCase):
+    """A visitor reads their Plex as a member does, as their guest account."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.logout()
+        SignUpSettings.objects.update_or_create(pk=1, defaults={"guest_recaps": True})
+
+    def test_a_visitor_signs_in_to_plex_and_their_reading_becomes_a_guest_import(self):
+        refused = self.client.post(reverse("import_plex_sign_in"), {"visitor": "1"})
+        self.assertIsNone(PlexSignIn.objects.exclude(user=self.user).first())
+        self.assertContains(refused, "Tick the box", status_code=400)
+
+        self.client.post(reverse("import_plex_sign_in"), {"keep": "on", "visitor": "1"})
+        guest = get_user_model().objects.get(userprofile__restriction=Restriction.GUEST)
+        self.assertTrue(PlexSignIn.objects.filter(user=guest).exists())
+        self.assertContains(self.client.get(reverse("guest_recap")), "Plex")
+        self.client.get(reverse("import_plex_back"))
+        with patch.object(tasks, "queue_scan"):
+            response = self.client.post(reverse("import_plex_read"), {"server": ["srv1"]})
+
+        self.assertRedirects(
+            response, f"{reverse('guest_recap')}?service=plex", fetch_redirect_response=False
+        )
+        job = ImportJob.objects.get(user=guest)
+        self.assertTrue(job.unreviewed)
+        self.assertRedirects(self.client.get(reverse("guest_recap")), reverse("guest_recap_yours"))
+
+    def test_the_visitors_browser_opens_the_pin_under_the_client_their_guest_signs_in_as(self):
+        # A PIN opened by this server makes Plex warn of another device signing in.
+        page = self.client.get(reverse("guest_recap"), {"service": "plex"}).content.decode()
+        client = re.search(r'data-plex-client="([0-9a-f]+)"', page)
+        self.assertIsNotNone(client)
+
+        with patch.object(FakeAccount, "open_pin") as asked:
+            self.client.post(
+                reverse("import_plex_sign_in"),
+                {
+                    "keep": "on",
+                    "visitor": "1",
+                    "plex_pin": "5151",
+                    "plex_code": "il4rg44irjofombbp57jkwfo6",
+                },
+            )
+
+        asked.assert_not_called()
+        guest = get_user_model().objects.get(userprofile__restriction=Restriction.GUEST)
+        self.assertEqual(plex.client_id_for(guest), client.group(1))
+        self.assertEqual(PlexSignIn.objects.get(user=guest).pin_id, "5151")
+
+    def test_a_sign_in_left_open_leaves_the_door_on_the_services(self):
+        self.client.post(reverse("import_plex_sign_in"), {"keep": "on", "visitor": "1"})
+
+        self.assertContains(
+            self.client.get(reverse("guest_recap")), "Where do your movies come from?"
+        )
+
+    def test_back_from_plex_in_another_browser_lands_on_the_door(self):
+        self.client.cookies.clear()
+
+        self.assertRedirects(
+            self.client.get(reverse("import_plex_back")),
+            reverse("guest_recap"),
+            target_status_code=200,
+        )
+
+    def test_erasing_a_guest_ends_its_plex_sign_in(self):
+        self.client.post(reverse("import_plex_sign_in"), {"keep": "on", "visitor": "1"})
+
+        with (
+            patch.object(plex, "sign_out") as signed_out,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.client.post(reverse("guest_recap_erase"))
+
+        signed_out.assert_called_once()
+        self.assertFalse(PlexSignIn.objects.exclude(user=self.user).exists())
+
+
+@override_settings(REGISTRATION_MODE="open")
+class GuestJellyfinTests(TestCase):
+    """A visitor brings their Jellyfin with a Quick Connect code, never linking it."""
+
+    def setUp(self):
+        cache.clear()
+        SignUpSettings.objects.create(pk=1, guest_recaps=True)
+
+    def start(self, then="pair", **extra):
+        with (
+            patch("connections.services.JellyfinConnector", return_value=a_server()),
+            patch("connections.forms.safe_base_url", side_effect=lambda url: url),
+        ):
+            return self.client.post(
+                reverse("connection_start", args=["jellyfin"]),
+                {"then": then, "base_url": AN_ADDRESS, "visitor": "1", **extra},
+            )
+
+    def test_a_code_from_their_server_brings_the_library_to_a_guest(self):
+        self.start()
+        self.assertFalse(MediaServerConnection.objects.exists())
+
+        self.start(keep="on")
+        connection = MediaServerConnection.objects.get()
+        self.assertEqual(connection.user.userprofile.restriction, Restriction.GUEST)
+        page = self.client.get(reverse("guest_recap"), {"service": "jellyfin"})
+        self.assertContains(page, A_CODE)
+        # Drawn for a visitor, never as the account behind them.
+        self.assertNotContains(page, reverse("logout"))
+        with (
+            patch("connections.services.JellyfinConnector", return_value=a_server()),
+            patch("connections.views.tasks.queue_pull", return_value=True) as queued,
+        ):
+            self.client.post(reverse("connection_claim", args=[connection.pk]))
+        queued.assert_called_once()
+        # Read or not, the door shows the services: never a service on its own.
+        self.assertContains(
+            self.client.get(reverse("guest_recap")), "Where do your movies come from?"
+        )
+        with (
+            patch("connections.services.JellyfinConnector", return_value=a_server()),
+            patch("connections.tasks.import_tasks.queue_scan"),
+        ):
+            pull_library(connection.pk)
+
+        self.assertTrue(ImportJob.objects.get(user=connection.user).unreviewed)
+        # One history per try: the server is not read again, even once the first is written.
+        ImportJob.objects.update(state=ImportJob.DONE)
+        with patch("connections.views.tasks.queue_pull") as again:
+            refused = self.start(then="pull", token="a-key", keep="on")
+        again.assert_not_called()
+        said = [str(message) for message in get_messages(refused.wsgi_request)]
+        self.assertTrue(any("already here" in line for line in said), said)
+
+    def test_a_missing_word_is_said_beside_the_box_with_the_address_kept(self):
+        response = self.start()
+
+        self.assertContains(response, "Tick the box to keep your history.", status_code=400)
+        self.assertContains(response, AN_ADDRESS, status_code=400)
+        # Once kept, the box stays on the page, ticked, and is asked again on every way in.
+        self.start(keep="on")
+        page = self.client.get(reverse("guest_recap"), {"service": "jellyfin"}).content.decode()
+        self.assertRegex(page, r'name="keep" value="on" required checked')
+        self.assertEqual(self.start().status_code, 400)
+
+    def test_a_file_goes_through_while_a_code_waits_for_approval(self):
+        self.start(keep="on")
+        with patch("imports.views.tasks.queue_scan"):
+            response = self.client.post(
+                reverse("import_start"),
+                {"source": "letterboxd", "export": an_export(), "keep": "on"},
+            )
+
+        self.assertRedirects(response, reverse("guest_recap_yours"), fetch_redirect_response=False)
+
+    def test_a_guest_never_links_a_server(self):
+        self.start(keep="on")
+
+        self.assertEqual(self.start(then="bind").status_code, 404)

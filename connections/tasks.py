@@ -24,6 +24,7 @@ from moviebuff import refusals
 from moviebuff.time_zones import counting_days_for
 from tv.models import TvShow
 from tv.services.catalogue import TmdbUnreachable, ensure_season
+from users.models import Restriction
 from users.selectors_restrictions import is_held_back
 
 # Twice, and well apart: failures are TMDB or the database being out; a body that never parses is
@@ -226,7 +227,8 @@ def pull_library(connection_id):
     if connection is None:
         # The member deleted the connection while this was queued: the credential went with the row.
         return
-    if is_held_back(connection.user_id):
+    # A guest's account reads a library once: that is what it is for.
+    if is_held_back(connection.user_id, but=(Restriction.GUEST,)):
         # Nothing is fetched for a member who may not act; the credential is still wiped.
         services.finish_backfill(
             connection,

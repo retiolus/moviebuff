@@ -1,15 +1,19 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static trail %}
-{% comment %}Drawn from `moviebuff.bring_from.page`.{% endcomment %}
+{% comment %}Drawn from `moviebuff.bring_from.page`; for a visitor, with `visitor` set (`_for_visitors`).{% endcomment %}
 
 {% block page_title %}{{ name }}{% endblock %}
 {% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet">
 {% comment %}While a code waits to be typed into the member's server, the page reloads itself, without script.{% endcomment %}
-{% if live.connection.is_binding and not live.linked %}<meta http-equiv="refresh" content="5">{% endif %}
+{% if live.connection.is_binding and not live.linked or refresh %}<meta http-equiv="refresh" content="5">{% endif %}
+{% if visitor %}<meta name="robots" content="noindex">{% endif %}
 {% endblock %}
 
 {% block breadcrumb %}
-{% if back_tab == 'welcome' %}
+{% if visitor %}
+{% url 'guest_recap' as door_url %}{% translate "Your recap" as door_label %}
+{% crumbs door_url door_label as ancestors %}
+{% elif back_tab == 'welcome' %}
 {% url 'welcome' as welcome_url %}{% translate "Welcome" as welcome_label %}
 {% crumbs welcome_url welcome_label as ancestors %}
 {% elif back_tab == 'library' %}
@@ -34,6 +38,7 @@
     {% if logo %}<img class="svc-logo svc-logo-lg" src="{% static logo %}" alt="" width="52" height="52">{% else %}<span class="svc-logo svc-logo-lg svc-initial" aria-hidden="true">{{ name|first|upper }}</span>{% endif %}
     <div class="flex-grow-1">
       <h1 class="h3 mb-0">{{ name }}</h1>
+      {% if visitor %}<a class="small" href="{% url 'guest_recap' %}">{% translate "Another service" %}</a>{% endif %}
       {% if live.linked %}
       <span class="small text-body-secondary">
         {% if live.connection.remote_user_name %}{{ live.connection.remote_user_name }}{% if live.host %} · {% endif %}{% endif %}{% if live.host %}{{ live.host }}{% endif %}
@@ -51,7 +56,7 @@
   </div>
   {% endif %}
 
-  {% if live and not live.linked and live.service.card_template %}
+  {% if live and not live.linked and live.service.card_template and not visitor %}
   <section class="mb-5"{% if roads %} aria-labelledby="as-you-watch"{% endif %}>
     {% if roads %}<h2 class="h5 mb-3" id="as-you-watch">{% blocktranslate %}Link {{ name }}{% endblocktranslate %}</h2>{% endif %}
     {% include live.service.card_template with row=live %}

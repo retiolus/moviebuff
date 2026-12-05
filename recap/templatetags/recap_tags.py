@@ -3,8 +3,9 @@
 from django import template
 from django.utils import timezone
 
-from recap.guests import door_open, recap_year
+from recap.guests import offered_year
 from recap.selectors import recap_ready as ready
+from users.guests import door_open
 
 register = template.Library()
 
@@ -18,4 +19,4 @@ def recap_ready(context) -> dict | None:
 @register.simple_tag
 def guest_recap_year() -> int | None:
     """The year a visitor may see the recap of before signing up, or ``None``."""
-    return recap_year(timezone.localdate()) if door_open() else None
+    return offered_year(timezone.localdate()) if door_open() else None

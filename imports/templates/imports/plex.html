@@ -6,9 +6,13 @@
 {% block page_title %}{% translate "Read my Plex" %}{% endblock %}
 
 {% block breadcrumb %}
+{% if visitor %}
+{% url 'guest_recap' as door_url %}{% translate "Your recap" as door_label %}
+{% crumbs door_url door_label plex_url 'Plex' as ancestors %}
+{% else %}
 {% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
-{% url 'bring_from' 'plex' as plex_url %}
 {% crumbs settings_url settings_label settings_url|add:'?tab=import' import_label plex_url 'Plex' as ancestors %}
+{% endif %}
 {% translate "Read my Plex" as here %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}

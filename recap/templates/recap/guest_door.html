@@ -1,30 +1,16 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static recap_tags %}
-{% comment %}Drawn from `recap.guest_views`: the services a visitor's history comes from, then the chosen one's files.{% endcomment %}
+{% comment %}Drawn from `recap.guest_views.door`: the services a visitor's history comes from; each one's page is the members' own.{% endcomment %}
 
 {% block page_title %}{% translate "Your recap" %}{% endblock %}
 {% block head_extra %}<meta name="robots" content="noindex"><link href="{% static 'css/services.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <div class="col-lg-7">
-  {% if service %}
-  <div class="d-flex align-items-center gap-3 mb-4">
-    {% if logo %}<img class="svc-logo svc-logo-lg" src="{% static logo %}" alt="" width="52" height="52">{% else %}<span class="svc-logo svc-logo-lg svc-initial" aria-hidden="true">{{ service_name|first|upper }}</span>{% endif %}
-    <div class="flex-grow-1">
-      <h1 class="h3 mb-0">{{ service_name }}</h1>
-      <a class="small" href="{% url 'guest_recap' %}">{% translate "Another service" %}</a>
-    </div>
-  </div>
-  {% with first=roads.0 %}{% include first.template with road=first %}{% endwith %}
-  {% for road in roads|slice:"1:" %}
-  <div class="svc-road mt-4">{% include road.template %}</div>
-  {% endfor %}
-  {% else %}
   {% guest_recap_year as recap_year %}
   <h1 class="h3 mb-1">{% blocktranslate with year=recap_year %}Your {{ year }} in movies and series{% endblocktranslate %}</h1>
   <p class="text-body-secondary mb-4">{% translate "Bring your history and see your recap, no account needed." %}</p>
   <h2 class="h6 mb-3">{% translate "Where do your movies come from?" %}</h2>
   {% include 'moviebuff/components/service_tiles.html' %}
-  {% endif %}
 </div>
 {% endblock %}

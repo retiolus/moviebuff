@@ -80,9 +80,12 @@ def form_ids(service_key: str, road: str = "") -> str:
 def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> dict:
     """Everything a service's page draws about the member's connection to ``service``.
 
-    ``connection`` is ``None`` until the first gesture makes one; the forms still draw.
+    ``connection`` is ``None`` until the first gesture makes one, and for a visitor (``user`` is
+    ``None``); the forms still draw.
     """
-    connection = user.server_connections.filter(service=service.key).first()
+    connection = (
+        user.server_connections.filter(service=service.key).first() if user is not None else None
+    )
     if pull_form is None:
         pull_form = pull_form_for(service, auto_id=form_ids(service.key))
     if pair_form is None:
@@ -120,5 +123,5 @@ def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> d
         # administrator hunting.
         "plugin_published": plugin_release.published(),
         # Who this server signs in to Plex as, for the browser to open the PIN under.
-        "plex_client": plex.client_id_for(user) if service.key == PLEX else "",
+        "plex_client": plex.client_id_for(user) if service.key == PLEX and user else "",
     }

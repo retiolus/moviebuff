@@ -8,9 +8,10 @@ whom this server signs in to Plex as, for the browser to open the PIN under.{% e
 {% if road.sign_in.error or road.sign_in.started_at %}
 <p class="small text-warning-emphasis"><strong>{% translate "The last attempt stopped." %}</strong> {{ road.sign_in.error }}</p>
 {% endif %}
-<form method="post" action="{% url 'import_plex_sign_in' %}"
-      data-plex-client="{{ road.client }}" data-plex-device="{{ request.get_host }}">
+<form method="post" action="{% url 'import_plex_sign_in' %}"{% if road.client %}
+      data-plex-client="{{ road.client }}" data-plex-device="{{ request.get_host }}"{% endif %}>
   {% csrf_token %}
+  {% if keep %}{% include keep with keep_for='plex' %}{% endif %}
   <button type="submit" class="btn btn-primary">{% translate "Read my Plex" %}</button>
 </form>
 {% comment %}Plex sends no webhook for a title marked watched by hand: reading again catches it up,

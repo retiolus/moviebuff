@@ -163,7 +163,7 @@ def pull_plex(sign_in_id):
     if sign_in is None or not sign_in.is_reading:
         # A copy of an older job, arriving after the member opened another sign-in.
         return
-    if is_held_back(sign_in.user_id):
+    if is_held_back(sign_in.user_id, but=(Restriction.GUEST,)):
         plex.end(
             sign_in,
             error=_written_for(
@@ -196,7 +196,8 @@ def pull_plex(sign_in_id):
         error = _written_for(sign_in.user, _("Something went wrong here while reading your Plex."))
         raise
     else:
-        job.shortfall = " ".join(_missed(sign_in.user, *each) for each in missed)
+        said = [_missed(sign_in.user, *each) for each in missed]
+        job.shortfall = " ".join(line for line in (job.shortfall, *said) if line)
         job.save(update_fields=["shortfall", "updated_at"])
         queue_scan(job)
     finally:

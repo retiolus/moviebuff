@@ -80,6 +80,7 @@ def register(request):
         "via": via,
         "guest": guest_in(request),
     }
+    context["brings_history"] = bool(context["guest"]) and context["guest"].import_jobs.exists()
     if mode == RegistrationMode.CLOSED and invite is None:
         context.update(closed=True, closed_message=gate.closed_message)
         return render(request, "users/register.html", context)
@@ -142,6 +143,10 @@ def _ask(request, form, context, *, approval, invite, inviter):
         )
     if member is not None:
         messages.success(request, _("Your account is ready. Sign in to start."))
+        if asked.guest_id is not None:
+            # Straight to the year their history was brought for.
+            year = f"{reverse('actor', args=[member.username])}?tab=year"
+            return redirect(f"{reverse('login')}?{urlencode({'next': year})}")
         return redirect("login")
     if asked.awaits_address:
         if not asked.link_sent:

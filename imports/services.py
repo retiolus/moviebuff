@@ -14,8 +14,9 @@ import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from connectors.pages import page_on
 from connectors.tmdb_connector import TMDbConnector
@@ -42,6 +43,9 @@ from movies.services import catalogue_movie, read_whole
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
 from tv.services.catalogue import ensure_show
+from users.guests import is_guest
+from users.models import language_of
+from users.selectors_sign_ups import sign_up_settings
 
 # The largest number an integer column holds, and a small one (a season's).
 MAX_INTEGER = 2**31 - 1
@@ -53,19 +57,11 @@ class UnreadableExport(Exception):
     """The file is not the export it was said to be."""
 
 
-def start(
-    user,
-    source_key: str,
-    fileobj,
-    *,
-    filename: str = "",
-    most: int | None = None,
-    unreviewed: bool = False,
-) -> ImportJob:
+def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     """Read an uploaded export and file the proposal it becomes.
 
-    ``fileobj`` is the upload, or for a source sent in parts, each part's files by key; ``most``
-    keeps that many titles, the latest seen.
+    ``fileobj`` is the upload, or for a source sent in parts, each part's files by key. A guest's
+    keeps only the latest titles, and is written without a review.
     """
     reader = source(source_key)
     if reader is None:
@@ -80,8 +76,17 @@ def start(
         )
     if not entries:
         raise UnreadableExport(_("That export holds nothing to import."))
+    guest = is_guest(user)
+    most = sign_up_settings().guest_titles if guest else None
+    shortfall = ""
     if most is not None and len(entries) > most:
         entries = sorted(entries, key=_last_seen, reverse=True)[:most]
+        with translation.override(language_of(user)):
+            shortfall = ngettext(
+                "Only the latest title was read.",
+                "Only the latest %(count)s titles were read.",
+                most,
+            ) % {"count": most}
     _rewind(fileobj)
     extras = reader.extras(fileobj)
     with transaction.atomic():
@@ -91,6 +96,9 @@ def start(
             raise UnreadableExport(
                 _("Finish or discard the import you already have before starting another.")
             )
+        # One history per guest, whichever way it came: it is written without a review.
+        if guest and user.import_jobs.exists():
+            raise UnreadableExport(_("Your history is already here."))
         job = ImportJob.objects.create(
             user=user,
             source=source_key,
@@ -99,7 +107,8 @@ def start(
             lists=[asdict(draft) for draft in extras.lists],
             partial=extras.partial,
             left_out=extras.left_out,
-            unreviewed=unreviewed,
+            unreviewed=guest,
+            shortfall=shortfall,
         )
         ImportItem.objects.bulk_create(_items(job, entries))
     return job

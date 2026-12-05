@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:43+0100\n"
+"POT-Creation-Date: 2026-12-05 10:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1806,6 +1806,10 @@ msgstr ""
 msgid "In progress"
 msgstr ""
 
+#: imports/selectors.py imports/services.py
+msgid "Your history is already here."
+msgstr ""
+
 #: imports/selectors.py
 msgid "Your Plex is being read. Its import comes first."
 msgstr ""
@@ -1822,6 +1826,13 @@ msgstr ""
 #: imports/services.py
 msgid "That export holds nothing to import."
 msgstr ""
+
+#: imports/services.py
+#, python-format
+msgid "Only the latest title was read."
+msgid_plural "Only the latest %(count)s titles were read."
+msgstr[0] ""
+msgstr[1] ""
 
 #: imports/services.py
 msgid "Another title in this import was matched to this same movie."
@@ -2247,6 +2258,12 @@ msgstr ""
 
 #: imports/templates/imports/find.html
 msgid "Nothing came back for that. Try another spelling, or the title in its own language."
+msgstr ""
+
+#: imports/templates/imports/plex.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+msgid "Your recap"
 msgstr ""
 
 #: imports/templates/imports/plex.html
@@ -8156,6 +8173,10 @@ msgstr ""
 msgid "Physical release"
 msgstr ""
 
+#: moviebuff/guest_access.py
+msgid "Tick the box to keep your history."
+msgstr ""
+
 #: moviebuff/landing.py
 msgctxt "what a member did, before the title"
 msgid "watched"
@@ -8538,6 +8559,10 @@ msgstr ""
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/welcome.html
 msgid "Welcome"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+msgid "Another service"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/bring_from.html
@@ -11137,27 +11162,8 @@ msgstr ""
 msgid "Tick at least one picture."
 msgstr ""
 
-#: recap/forms.py
-msgid "Tick this box to see your recap."
-msgstr ""
-
-#: recap/forms.py
-#, python-format
-msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
-msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
-msgstr[0] ""
-msgstr[1] ""
-
 #: recap/guest_views.py
 msgid "Your history is erased."
-msgstr ""
-
-#: recap/guests.py
-msgid "That is a lot of imports from one place today. Come back tomorrow."
-msgstr ""
-
-#: recap/guests.py
-msgid "Too many people are trying this today. Come back tomorrow, or join now."
 msgstr ""
 
 #: recap/models.py
@@ -11184,6 +11190,14 @@ msgstr ""
 #: recap/models.py recap/stories.py
 #: users/templates/users/components/year_middle.html
 msgid "Genres"
+msgstr ""
+
+#: recap/receivers.py
+msgid "Your imported history was not added: you have an import open already."
+msgstr ""
+
+#: recap/receivers.py
+msgid "Your imported history is being added to your account."
 msgstr ""
 
 #: recap/services.py
@@ -11344,10 +11358,6 @@ msgstr ""
 msgid "in front of the screen"
 msgstr ""
 
-#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
-msgid "Your recap"
-msgstr ""
-
 #: recap/templates/recap/guest.html
 msgid "Reading your history"
 msgstr ""
@@ -11359,10 +11369,6 @@ msgstr ""
 
 #: recap/templates/recap/guest.html
 msgid "Your history could not be read."
-msgstr ""
-
-#: recap/templates/recap/guest.html
-msgid "Start again"
 msgstr ""
 
 #: recap/templates/recap/guest.html
@@ -11389,10 +11395,6 @@ msgstr ""
 #: recap/templates/recap/guest.html
 #, python-format
 msgid "Kept until %(day)s, unless you join."
-msgstr ""
-
-#: recap/templates/recap/guest_door.html
-msgid "Another service"
 msgstr ""
 
 #: recap/templates/recap/guest_door.html
@@ -11941,6 +11943,21 @@ msgstr ""
 
 #: users/forms.py users/views_leaving.py users/views_two_factor.py
 msgid "Too many tries. Wait a few minutes and try again."
+msgstr ""
+
+#: users/guests.py
+#, python-format
+msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
+msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/guests.py
+msgid "That is a lot of imports from one place today. Come back tomorrow."
+msgstr ""
+
+#: users/guests.py
+msgid "Too many people are trying this today. Come back tomorrow, or join now."
 msgstr ""
 
 #: users/middleware.py

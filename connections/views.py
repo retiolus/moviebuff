@@ -29,8 +29,10 @@ from connectors.media_server import UnreachableServer
 from imports.plex import opened_in_browser
 from imports.selectors import import_blocked
 from moviebuff import refusals
-from moviebuff.bring_from import render_page
+from moviebuff.bring_from import page_url, render_page
+from moviebuff.guest_access import member_or_guest
 from moviebuff.throttle import client_address, within_budget
+from users.guests import acting, is_guest
 
 # Codes spent per client address per minute: bounds guessing; a legitimate server spends one, once.
 BIND_BUDGET = "connections:bind"
@@ -52,13 +54,21 @@ PULL_BUDGET = "connections:pull"
 PLEX_RATELIMIT = 10
 PLEX_BUDGET = "connections:plex"
 
+# What a guest's account may do with a connection: read a library once, never link it.
+GUEST_GESTURES = ("pair", "pull")
+
+
+def _guest_may(request, service) -> bool:
+    return service == JELLYFIN and request.POST.get("then") in GUEST_GESTURES
+
+
 # Plex attaches the poster of what was played: dropped unread, but it must be let through.
 PLEX_MAX_BODY_BYTES = 4 * 1024 * 1024
 
 
 def _back(connection):
     """Come back to the page of the service that was pressed."""
-    return redirect("bring_from", key=connection.service)
+    return redirect(page_url(connection.user, connection.service))
 
 
 def _import_waiting(request, connection) -> bool:
@@ -66,7 +76,7 @@ def _import_waiting(request, connection) -> bool:
 
     Checked before a form is judged: the page draws the waiting import instead of any way in.
     """
-    blocked = import_blocked(request.user)
+    blocked = import_blocked(acting(request))
     if blocked:
         messages.error(request, blocked)
     return bool(blocked)
@@ -74,7 +84,7 @@ def _import_waiting(request, connection) -> bool:
 
 def _own(request, pk) -> MediaServerConnection:
     """Return the member's own connection, or 404. An id is not an access control."""
-    return get_object_or_404(MediaServerConnection, pk=pk, user=request.user)
+    return get_object_or_404(MediaServerConnection, pk=pk, user=acting(request))
 
 
 def _own_jellyfin(request, pk) -> MediaServerConnection:
@@ -88,16 +98,18 @@ def _own_jellyfin(request, pk) -> MediaServerConnection:
     return connection
 
 
-@login_required
+@member_or_guest(opens=lambda request, service: _guest_may(request, service) and service)
 @require_POST
 def connection_start(request, service):
     """Make the member a connection of one kind, then take the gesture that asked for it.
 
-    The kind is checked against the register first; unknown is a 404.
+    The kind is checked against the register first; unknown is a 404. A guest only reads a library.
     """
     if service not in known_services.KNOWN:
         raise Http404
-    connection = services.connect(request.user, service=service)
+    if is_guest(acting(request)) and not _guest_may(request, service):
+        raise Http404
+    connection = services.connect(acting(request), service=service)
     # Each kind's own gestures only: a Plex PIN sits in the columns of a Jellyfin code.
     gestures = {
         JELLYFIN: {"bind": _bind, "pair": _pair, "pull": _pull},
@@ -179,7 +191,7 @@ def connection_delete(request, pk):
 
 
 @sensitive_post_parameters("token")
-@login_required
+@member_or_guest()
 @require_POST
 def connection_pull(request, pk):
     """Ask the member's server for their library once, and hand the fetch to a worker.
@@ -195,7 +207,7 @@ def _pull(request, connection):
     if form is None:
         # Nothing on the panel offers this kind: a request that got here was made by hand.
         raise Http404
-    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+    if not within_budget(PULL_BUDGET, acting(request).pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
@@ -241,7 +253,7 @@ def connection_bind(request, pk):
 
 
 def _bind(request, connection):
-    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+    if not within_budget(PULL_BUDGET, acting(request).pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
@@ -306,7 +318,7 @@ def plugin_claim(request):
     )
 
 
-@login_required
+@member_or_guest()
 @require_POST
 def connection_pair(request, pk):
     """Ask the member's server for a code they can approve from inside it.
@@ -321,7 +333,7 @@ def _pair(request, connection):
     form = pair_form_for(service, request.POST, auto_id=form_ids(connection.service, "pair_"))
     if form is None:
         raise Http404
-    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+    if not within_budget(PULL_BUDGET, acting(request).pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
@@ -343,7 +355,7 @@ def _pair(request, connection):
     return _back(connection)
 
 
-@login_required
+@member_or_guest()
 @require_POST
 def connection_claim(request, pk):
     """Check whether the member has approved the code, and start the fetch if so.
@@ -351,7 +363,7 @@ def connection_claim(request, pk):
     Asked of their server: not yet, expired and approved need different remedies.
     """
     connection = _own_jellyfin(request, pk)
-    if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
+    if not within_budget(PULL_BUDGET, acting(request).pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
@@ -360,7 +372,7 @@ def connection_claim(request, pk):
     if connection.is_pulling:
         messages.error(request, _("Your library is already on its way."))
         return _back(connection)
-    if blocked := import_blocked(request.user):
+    if blocked := import_blocked(acting(request)):
         messages.error(request, blocked)
         return _back(connection)
     try:
@@ -394,7 +406,7 @@ def connection_claim(request, pk):
     return _back(connection)
 
 
-@login_required
+@member_or_guest()
 @require_POST
 def connection_unpair(request, pk):
     """Forget a code, so a member who mistyped an address need not wait it out."""
@@ -486,7 +498,7 @@ def _plex_sign_in(request, connection):
     if connection.is_pulling:
         messages.info(request, _("Plex is already being dealt with. Give it a moment."))
         return _back(connection)
-    if not within_budget(PLEX_BUDGET, request.user.pk, PLEX_RATELIMIT):
+    if not within_budget(PLEX_BUDGET, acting(request).pk, PLEX_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),

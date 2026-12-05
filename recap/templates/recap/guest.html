@@ -17,13 +17,20 @@
   <h1 class="h4 mb-2">{% translate "Reading your history" %}</h1>
   <progress class="year-gauge mb-1" value="{{ progress.done }}" max="{{ progress.total }}">{{ progress.done }} / {{ progress.total }}</progress>
   <p class="small text-body-secondary mb-0">{% blocktranslate with done=progress.done total=progress.total %}{{ done }} of {{ total }}{% endblocktranslate %}</p>
+  {% if job.is_stalled %}<div class="mt-3">{% include 'imports/components/resume.html' %}</div>{% endif %}
 </div></section>
 </div></div>
-{% elif job.state == 'failed' or not job %}
-<div class="alert alert-warning" role="alert">{% if job.last_error %}{{ job.last_error }}{% else %}{% translate "Your history could not be read." %}{% endif %}</div>
-<form method="post" action="{% url 'guest_recap_erase' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Start again" %}</button></form>
+{% elif job.state == 'failed' %}
+<div class="alert alert-warning" role="alert">
+  <p class="mb-2">{% if job.last_error %}{{ job.last_error }}{% else %}{% translate "Your history could not be read." %}{% endif %}</p>
+  <div class="d-flex flex-wrap gap-2">
+    {% include 'imports/components/resume.html' %}
+    <form method="post" action="{% url 'guest_recap_erase' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Erase now" %}</button></form>
+  </div>
+</div>
 {% else %}
 {% with y=year public=False %}
+{% if job.shortfall %}<p class="small text-body-secondary">{{ job.shortfall }}</p>{% endif %}
 <section class="recap-offer" aria-live="polite">
   {% if joining %}
   <i class="bi bi-envelope-check" aria-hidden="true"></i>

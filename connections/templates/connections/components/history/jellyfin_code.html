@@ -40,6 +40,7 @@
   </div>
   {% endfor %}
   <p class="form-text">{% translate "Your server has to be reachable from the internet." %}</p>
+  {% if keep %}{% include keep with keep_for='pair' %}{% endif %}
   <button type="submit" class="btn btn-primary">{% translate "Ask my server for a code" %}</button>
 </form>
 {% endif %}

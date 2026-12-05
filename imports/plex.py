@@ -29,6 +29,7 @@ from connectors.plex_connector import (
 from imports.models import ImportJob, PlexSignIn
 from imports.selectors import plex_sign_in, unfinished_job
 from imports.services import UnreadableExport, start
+from users.guests import is_guest
 
 # A call made inside the member's own request.
 HANDSHAKE_TIMEOUT = (CONNECT_TIMEOUT, 5)
@@ -67,11 +68,24 @@ def client_id_for(user) -> str:
 
     It travels to friends' servers too, so it must not say which account here it is.
     """
-    return salted_hmac("imports.plex.client", str(user.pk)).hexdigest()[:32]
+    return client_id_named(user.username) if is_guest(user) else _keyed(str(user.pk))
+
+
+def client_id_named(guest_name: str) -> str:
+    """The client a guest account of that name signs in as, known before the account is made."""
+    return _keyed(guest_name)
+
+
+def _keyed(value: str) -> str:
+    return salted_hmac("imports.plex.client", value).hexdigest()[:32]
 
 
 def _account(user, token="", *, timeout=None) -> PlexAccount:
-    return PlexAccount(client_id_for(user), token, device=settings.DOMAIN_NAME, timeout=timeout)
+    return _client(client_id_for(user), token, timeout=timeout)
+
+
+def _client(client_id, token="", *, timeout=None) -> PlexAccount:
+    return PlexAccount(client_id, token, device=settings.DOMAIN_NAME, timeout=timeout)
 
 
 def opened_in_browser(data) -> tuple[str, str] | None:
@@ -176,15 +190,21 @@ def end(sign_in, *, error: str = "") -> None:
     except NothingArmed:
         return
     try:
-        if not token and pin_id:
-            # Approved and never read: the first read is the one that has it.
-            token = _account(sign_in.user, timeout=HANDSHAKE_TIMEOUT).pin_token(pin_id)
-        if token:
-            _account(sign_in.user, token, timeout=HANDSHAKE_TIMEOUT).sign_out()
-    except UnreachableServer as failure:
-        logger.warning("A Plex sign-in could not be ended: %s", type(failure).__name__)
+        sign_out(client_id_for(sign_in.user), pin_id, token)
     finally:
         finish(sign_in, error=error)
+
+
+def sign_out(client_id: str, pin_id: str, token: str) -> None:
+    """Sign out the token a PIN gave, or will give once read, for the client that opened it."""
+    try:
+        if not token and pin_id:
+            # Approved and never read: the first read is the one that has it.
+            token = _client(client_id, timeout=HANDSHAKE_TIMEOUT).pin_token(pin_id)
+        if token:
+            _client(client_id, token, timeout=HANDSHAKE_TIMEOUT).sign_out()
+    except UnreachableServer as failure:
+        logger.warning("A Plex sign-in could not be ended: %s", type(failure).__name__)
 
 
 def finish(sign_in, *, error: str = "") -> None:

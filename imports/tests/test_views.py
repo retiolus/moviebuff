@@ -70,7 +70,7 @@ class UploadTests(TestCase):
 
         response, queued = self.post(export=wrong)
 
-        self.assertRedirects(response, LETTERBOXD)
+        self.assertContains(response, "not a Letterboxd export", status_code=400)
         self.assertFalse(ImportJob.objects.exists())
         queued.assert_not_called()
 
@@ -148,7 +148,7 @@ class PartedUploadTests(TestCase):
     def test_no_file_at_all_is_refused_and_files_nothing(self):
         response = self.post({})
 
-        self.assertRedirects(response, LETTERBOXD)
+        self.assertEqual(response.status_code, 400)
         self.assertEqual(self.handed, [])
         self.assertFalse(ImportJob.objects.exists())
 
@@ -1077,11 +1077,11 @@ class SettingsPanelTests(TestCase):
 
         with patch("imports.forms.MAX_UPLOAD_BYTES", 0):
             response = self.client.post(
-                reverse("import_start"), {"source": "letterboxd", "export": too_big}, follow=True
+                reverse("import_start"), {"source": "letterboxd", "export": too_big}
             )
 
-        self.assertRedirects(response, LETTERBOXD)
-        self.assertContains(response, "larger than")
+        # Drawn again beside the field, not as a message on a redirect.
+        self.assertContains(response, "larger than", status_code=400)
         self.assertFalse(ImportJob.objects.exists())
 
     def test_once_imported_a_page_says_when_and_folds_the_way_in(self):

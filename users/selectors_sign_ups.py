@@ -29,8 +29,14 @@ GUEST_SESSION_KEY = "guest_account"
 
 def guest_in(request):
     """The guest account this browser holds, or ``None``; a signed-in member holds none."""
-    pk = request.session.get(GUEST_SESSION_KEY)
-    if request.user.is_authenticated or not isinstance(pk, int):
+    if request.user.is_authenticated:
+        return None
+    return guest_of(request.session.get(GUEST_SESSION_KEY))
+
+
+def guest_of(pk):
+    """The guest account numbered ``pk``, as a session names it, or ``None``."""
+    if not isinstance(pk, int):
         return None
     return (
         get_user_model()

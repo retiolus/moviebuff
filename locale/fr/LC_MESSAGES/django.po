@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 22:43+0100\n"
+"POT-Creation-Date: 2026-12-05 10:32+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1804,6 +1804,10 @@ msgstr "Vous attend"
 msgid "In progress"
 msgstr "En cours"
 
+#: imports/selectors.py imports/services.py
+msgid "Your history is already here."
+msgstr "Votre historique est déjà là."
+
 #: imports/selectors.py
 msgid "Your Plex is being read. Its import comes first."
 msgstr "Votre Plex est en cours de lecture. Son import passe en premier."
@@ -1820,6 +1824,13 @@ msgstr "Ce fichier n'est pas un export %(source)s."
 #: imports/services.py
 msgid "That export holds nothing to import."
 msgstr "Cet export ne contient rien à importer."
+
+#: imports/services.py
+#, python-format
+msgid "Only the latest title was read."
+msgid_plural "Only the latest %(count)s titles were read."
+msgstr[0] "Seul le titre le plus récent a été lu."
+msgstr[1] "Seuls les %(count)s titres les plus récents ont été lus."
 
 #: imports/services.py
 msgid "Another title in this import was matched to this same movie."
@@ -2246,6 +2257,12 @@ msgstr "Tapez le titre dont vous vous souvenez"
 #: imports/templates/imports/find.html
 msgid "Nothing came back for that. Try another spelling, or the title in its own language."
 msgstr "Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue d'origine."
+
+#: imports/templates/imports/plex.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+msgid "Your recap"
+msgstr "Votre récap"
 
 #: imports/templates/imports/plex.html
 msgid "Approve the sign-in on Plex, then come back here."
@@ -8154,6 +8171,10 @@ msgstr "Sortie numérique"
 msgid "Physical release"
 msgstr "Sortie physique"
 
+#: moviebuff/guest_access.py
+msgid "Tick the box to keep your history."
+msgstr "Cochez la case pour garder votre historique."
+
 #: moviebuff/landing.py
 msgctxt "what a member did, before the title"
 msgid "watched"
@@ -8537,6 +8558,10 @@ msgstr "Onglets suivants"
 #: moviebuff/templates/moviebuff/welcome.html
 msgid "Welcome"
 msgstr "Bienvenue"
+
+#: moviebuff/templates/moviebuff/bring_from.html
+msgid "Another service"
+msgstr "Un autre service"
 
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/service_tiles.html
@@ -11135,28 +11160,9 @@ msgstr "Publier"
 msgid "Tick at least one picture."
 msgstr "Cochez au moins une image."
 
-#: recap/forms.py
-msgid "Tick this box to see your recap."
-msgstr "Cochez cette case pour voir votre récap."
-
-#: recap/forms.py
-#, python-format
-msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
-msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
-msgstr[0] "Garder mon historique ici %(days)d jour, pour mon récap et mon compte si je m'inscris."
-msgstr[1] "Garder mon historique ici %(days)d jours, pour mon récap et mon compte si je m'inscris."
-
 #: recap/guest_views.py
 msgid "Your history is erased."
 msgstr "Votre historique est effacé."
-
-#: recap/guests.py
-msgid "That is a lot of imports from one place today. Come back tomorrow."
-msgstr "Cela fait beaucoup d'imports depuis un même endroit aujourd'hui. Revenez demain."
-
-#: recap/guests.py
-msgid "Too many people are trying this today. Come back tomorrow, or join now."
-msgstr "Trop de monde l'essaie aujourd'hui. Revenez demain, ou inscrivez-vous dès maintenant."
 
 #: recap/models.py
 msgid "Public entries"
@@ -11183,6 +11189,14 @@ msgstr "Les mieux notés"
 #: users/templates/users/components/year_middle.html
 msgid "Genres"
 msgstr "Genres"
+
+#: recap/receivers.py
+msgid "Your imported history was not added: you have an import open already."
+msgstr "Votre historique importé n'a pas été ajouté : vous avez déjà un import en cours."
+
+#: recap/receivers.py
+msgid "Your imported history is being added to your account."
+msgstr "Votre historique importé est en cours d'ajout à votre compte."
 
 #: recap/services.py
 msgid "This recap cannot be made yet."
@@ -11342,10 +11356,6 @@ msgstr "%(year)s en films et en séries"
 msgid "in front of the screen"
 msgstr "devant l’écran"
 
-#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
-msgid "Your recap"
-msgstr "Votre récap"
-
 #: recap/templates/recap/guest.html
 msgid "Reading your history"
 msgstr "Lecture de votre historique"
@@ -11358,10 +11368,6 @@ msgstr "%(done)s sur %(total)s"
 #: recap/templates/recap/guest.html
 msgid "Your history could not be read."
 msgstr "Votre historique n'a pas pu être lu."
-
-#: recap/templates/recap/guest.html
-msgid "Start again"
-msgstr "Recommencer"
 
 #: recap/templates/recap/guest.html
 msgid "Your account is on its way."
@@ -11388,10 +11394,6 @@ msgstr "Trop peu de visionnages datés en %(year)s pour un récap."
 #, python-format
 msgid "Kept until %(day)s, unless you join."
 msgstr "Gardé jusqu'au %(day)s, sauf si vous vous inscrivez."
-
-#: recap/templates/recap/guest_door.html
-msgid "Another service"
-msgstr "Un autre service"
 
 #: recap/templates/recap/guest_door.html
 msgid "Bring your history and see your recap, no account needed."
@@ -11940,6 +11942,21 @@ msgstr "Code de l’application, ou code de secours"
 #: users/forms.py users/views_leaving.py users/views_two_factor.py
 msgid "Too many tries. Wait a few minutes and try again."
 msgstr "Trop d’essais. Attendez quelques minutes et réessayez."
+
+#: users/guests.py
+#, python-format
+msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
+msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
+msgstr[0] "Garder mon historique ici %(days)d jour, pour mon récap et mon compte si je m'inscris."
+msgstr[1] "Garder mon historique ici %(days)d jours, pour mon récap et mon compte si je m'inscris."
+
+#: users/guests.py
+msgid "That is a lot of imports from one place today. Come back tomorrow."
+msgstr "Cela fait beaucoup d'imports depuis un même endroit aujourd'hui. Revenez demain."
+
+#: users/guests.py
+msgid "Too many people are trying this today. Come back tomorrow, or join now."
+msgstr "Trop de monde l'essaie aujourd'hui. Revenez demain, ou inscrivez-vous dès maintenant."
 
 #: users/middleware.py
 msgid "Your account is frozen: you can read, but not post, react or follow."

@@ -1,11 +1,8 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 
 from fedi.audience import Visibility
 from fedi.services.recap_pieces import PICTURES_MOST
-from imports.forms import UploadForm
-from users.models import GUEST_KEPT_FOR
 
 from .models import POST, Moment, Recap
 
@@ -56,18 +53,3 @@ class PicturesForm(forms.Form):
         choices=[*Moment.choices, (POST, _("Post"))],
         error_messages={"required": _("Tick at least one picture.")},
     )
-
-
-class GuestUploadForm(UploadForm):
-    """A visitor's export, with their word that it may be kept for the week a guest's is."""
-
-    keep = forms.BooleanField(error_messages={"required": _("Tick this box to see your recap.")})
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        days = GUEST_KEPT_FOR.days
-        self.fields["keep"].label = ngettext(
-            "Keep my history here for %(days)d day, for my recap and my account if I join.",
-            "Keep my history here for %(days)d days, for my recap and my account if I join.",
-            days,
-        ) % {"days": days}

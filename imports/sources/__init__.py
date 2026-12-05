@@ -182,8 +182,11 @@ class Source:
         return self.service or self.key
 
     def state(self, user) -> dict:
-        """Return what this way in says about ``user``, for a source that says anything."""
-        return self.road_state(user) if self.road_state is not None else {}
+        """Return what this way in says about ``user``, for a source that says anything.
+
+        Nothing for a visitor without an account (``None``).
+        """
+        return self.road_state(user) if self.road_state is not None and user is not None else {}
 
     def entries(self, fileobj) -> list[Entry] | None:
         """Return what the file holds, or ``None`` if it is not this source's.

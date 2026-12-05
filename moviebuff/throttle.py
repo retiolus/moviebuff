@@ -116,10 +116,13 @@ def within_budget(namespace: str, subject, budget: int, *, window: int = WINDOW)
     return True
 
 
-def within_rolling_budget(namespace: str, subject, budget: int, *, window: int) -> bool:
+def within_rolling_budget(
+    namespace: str, subject, budget: int, *, window: int, spend: bool = True
+) -> bool:
     """Whether ``subject`` has spent fewer than ``budget`` in the last ``window`` seconds.
 
     For small hourly budgets, where a fixed window lets twice the budget through around its edge.
+    ``spend=False`` only looks.
     """
     if not subject:
         return True
@@ -128,5 +131,6 @@ def within_rolling_budget(namespace: str, subject, budget: int, *, window: int) 
     recent = [spent for spent in cache.get(key, []) if spent > now - window]
     if len(recent) >= budget:
         return False
-    cache.set(key, [*recent, now], window)
+    if spend:
+        cache.set(key, [*recent, now], window)
     return True
