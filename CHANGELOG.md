@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-05
 
 ### Added
 
@@ -47,7 +47,21 @@
 
 ### Upgrading
 
-- `venv/bin/python manage.py backfill_catalogue`
+From 0.5.0, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.6.0
+venv/bin/pip install -r requirements.txt
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+venv/bin/python manage.py backfill_catalogue
+```
 
 ## 0.5.0 — 2026-11-30
 
