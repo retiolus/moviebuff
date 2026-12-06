@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 18:02+0100\n"
+"POT-Creation-Date: 2026-12-06 11:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -2261,7 +2261,7 @@ msgid "Nothing came back for that. Try another spelling, or the title in its own
 msgstr ""
 
 #: imports/templates/imports/plex.html
-#: moviebuff/templates/moviebuff/bring_from.html
+#: moviebuff/templates/moviebuff/bring_from.html recap/door_card.py
 #: recap/templates/recap/guest.html
 msgid "Your recap"
 msgstr ""
@@ -9245,12 +9245,12 @@ msgstr ""
 msgid "Your %(year)s in movies and series"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/landing.html
+#: moviebuff/templates/moviebuff/landing.html recap/door_card.py
 #: recap/templates/recap/guest_door.html
 msgid "Bring your history and see your recap, no account needed."
 msgstr ""
 
-#: moviebuff/templates/moviebuff/landing.html
+#: moviebuff/templates/moviebuff/landing.html recap/door_card.py
 msgid "See my recap"
 msgstr ""
 
@@ -11066,12 +11066,12 @@ msgstr ""
 msgid "The year of @%(name)s"
 msgstr ""
 
-#: recap/card.py
+#: recap/card.py recap/door_card.py
 #, python-format
 msgid "%(year)s in movies"
 msgstr ""
 
-#: recap/card.py
+#: recap/card.py recap/door_card.py
 msgid "and in series"
 msgstr ""
 

@@ -18,6 +18,7 @@ from connections.models import MediaServerConnection
 from connections.tasks import pull_library
 from connections.tests.test_backfill import AN_ADDRESS
 from connections.tests.test_pairing import A_CODE, a_server
+from fedi.utils import absolute_url
 from imports import plex, services, tasks
 from imports.matching import Match
 from imports.models import ImportItem, ImportJob, PlexSignIn
@@ -97,6 +98,8 @@ class GuestRecapTests(TestCase):
             with self.subTest(opened=opened):
                 SignUpSettings.objects.filter(pk=1).update(guest_recaps=opened)
                 self.assertEqual(self.client.get(reverse("guest_recap")).status_code, status)
+                card = self.client.get(reverse("guest_recap_card"))
+                self.assertEqual(card.status_code, status)
                 self.assertEqual(
                     reverse("guest_recap") in self.client.get(reverse("home")).content.decode(),
                     opened,
@@ -105,6 +108,10 @@ class GuestRecapTests(TestCase):
         door = self.client.get(reverse("guest_recap")).content.decode()
         self.assertNotIn("noindex", door)
         self.assertIn('<meta name="description"', door)
+        # A link to it shows its picture.
+        picture = absolute_url(reverse("guest_recap_card"))
+        self.assertIn(f'<meta property="og:image" content="{picture}">', door)
+        self.assertTrue(card.content.startswith(b"\x89PNG"))
         self.assertContains(
             self.client.get(reverse("guest_recap"), {"service": "trakt"}), "noindex"
         )

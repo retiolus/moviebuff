@@ -4,12 +4,13 @@ A service's page is the members' own (:func:`moviebuff.bring_from.render_page`),
 """
 
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
-from django.views.decorators.cache import never_cache
+from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_POST
 
 from fedi.utils import absolute_url
@@ -23,6 +24,7 @@ from users.guests import door_open
 from users.selectors_sign_ups import guest_in, guest_waits
 
 from . import guests
+from .door_card import KEPT_FOR, door_card
 
 
 def _open_door():
@@ -60,8 +62,18 @@ def door(request):
             "keeps_time_zone": True,
             "recap_year": guests.offered_year(timezone.localdate()),
             "canonical": absolute_url(reverse("guest_recap")),
+            "card_url": absolute_url(reverse("guest_recap_card")),
         },
     )
+
+
+@cache_control(public=True, max_age=KEPT_FOR)
+def card(request):
+    """The picture a link to the door shows."""
+    _open_door()
+    logos = [tile.logo for tile in tiles(None) if tile.logo]
+    year = guests.offered_year(timezone.localdate())
+    return HttpResponse(door_card(year, logos, get_language()), content_type="image/png")
 
 
 @never_cache

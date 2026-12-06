@@ -134,6 +134,9 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   many files one address and everybody may send a day, and how many titles of each are read.
   Behind a bot challenge such as Anubis, keep `/recap/try/` challenged like any page: its form is
   only sent with the token that page hands out.
+- Behind a bot challenge such as Anubis, let a recap's pictures through (`/recap/<key>/card.png`,
+  `/recap/<key>/stories/<moment>.png`, `/recap/try/card.png`): link previews and the readers of
+  other MovieBuff servers load them.
 - Behind a bot challenge such as Anubis, let the calendar feeds through: calendar apps call
   themselves Mozilla and cannot pass one. Keep your per-address `limit_req` on it, and its path,
   which holds a secret, out of the access log:

@@ -11,6 +11,7 @@ urlpatterns = [
     path("<int:year>/pictures/", views.pictures, name="recap_pictures"),
     path("<int:year>/pictures/<str:moment>.png", views.picture, name="recap_picture"),
     path("try/", guest_views.door, name="guest_recap"),
+    path("try/card.png", guest_views.card, name="guest_recap_card"),
     path("try/yours/", guest_views.yours, name="guest_recap_yours"),
     path("try/erase/", guest_views.erase, name="guest_recap_erase"),
     path("<str:key>/", views.shared, name="recap"),

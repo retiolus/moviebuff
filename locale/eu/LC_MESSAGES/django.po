@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 18:02+0100\n"
+"POT-Creation-Date: 2026-12-06 11:26+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -2380,7 +2380,7 @@ msgid "Nothing came back for that. Try another spelling, or the title in its own
 msgstr "Ez da horren emaitzarik aurkitu. Saiatu beste idazkera batekin edo jatorrizko hizkuntzako izenburuarekin."
 
 #: imports/templates/imports/plex.html
-#: moviebuff/templates/moviebuff/bring_from.html
+#: moviebuff/templates/moviebuff/bring_from.html recap/door_card.py
 #: recap/templates/recap/guest.html
 #, fuzzy
 #| msgid "Your reply"
@@ -9558,12 +9558,12 @@ msgstr ""
 msgid "Your %(year)s in movies and series"
 msgstr "Beste %(counter)s"
 
-#: moviebuff/templates/moviebuff/landing.html
+#: moviebuff/templates/moviebuff/landing.html recap/door_card.py
 #: recap/templates/recap/guest_door.html
 msgid "Bring your history and see your recap, no account needed."
 msgstr ""
 
-#: moviebuff/templates/moviebuff/landing.html
+#: moviebuff/templates/moviebuff/landing.html recap/door_card.py
 #, fuzzy
 #| msgid "See the one reply"
 #| msgid_plural "See all %(count)s replies"
@@ -11490,14 +11490,14 @@ msgstr "%(day)s egunean ikusita"
 msgid "The year of @%(name)s"
 msgstr "@%(name)s erabiltzailearen errekurtsoa"
 
-#: recap/card.py
+#: recap/card.py recap/door_card.py
 #, fuzzy, python-format
 #| msgid "%(counter)s more"
 #| msgid_plural "%(counter)s more"
 msgid "%(year)s in movies"
 msgstr "Beste %(counter)s"
 
-#: recap/card.py
+#: recap/card.py recap/door_card.py
 #, fuzzy
 #| msgctxt "what somebody did"
 #| msgid "rated a series"

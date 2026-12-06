@@ -1,0 +1,16 @@
+{% load l10n %}{% localize off %}<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Inter">
+  <rect width="1200" height="630" fill="#0b0d14"/>
+  <rect x="696" y="48" width="456" height="534" rx="24" fill="#ffffff" fill-opacity="0.06"/>
+  {% for logo in logos %}<image href="{{ logo.href }}" x="{{ logo.x }}" y="{{ logo.y }}" width="{{ side }}" height="{{ side }}"/>{% endfor %}
+  <rect x="48" y="48" width="600" height="534" rx="24" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.15" stroke-width="2"/>
+  <g transform="translate(96 92)">
+    <image href="{{ mark }}" y="-5" width="44" height="36"/>
+    <text x="58" y="23" font-size="{{ host_size }}" font-weight="700" fill="#ffffff">{{ host }}</text>
+  </g>
+  <text x="96" y="190" font-size="24" fill="#a3a8bb">{{ kicker }}</text>
+  <text x="96" y="262" font-size="60" font-weight="700" letter-spacing="-1" fill="#ffffff">{{ films_in }}</text>
+  <text x="96" y="328" font-size="60" font-weight="700" letter-spacing="-1" fill="#ffffff">{{ series_in }}</text>
+  <g font-size="26" fill="#a3a8bb">{% for line in said %}<text x="96" y="{{ line.y }}">{{ line.text }}</text>{% endfor %}</g>
+  <rect x="96" y="490" width="{{ button_width }}" height="52" rx="26" fill="#6366f1"/>
+  <text x="{{ button_middle }}" y="524" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">{{ button }}</text>
+</svg>{% endlocalize %}

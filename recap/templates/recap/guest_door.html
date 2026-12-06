@@ -8,6 +8,11 @@
 <meta name="description" content="{{ said }}">
 <meta property="og:title" content="{% blocktranslate with year=recap_year %}Your {{ year }} year in review{% endblocktranslate %}">
 <meta property="og:description" content="{{ said }}">
+<meta property="og:image" content="{{ card_url }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{% blocktranslate with year=recap_year %}Your {{ year }} in movies and series{% endblocktranslate %}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="{{ canonical }}">
 <link href="{% static 'css/services.css' %}" rel="stylesheet">
 {% endblock %}

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 18:02+0100\n"
+"POT-Creation-Date: 2026-12-06 11:26+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2259,7 +2259,7 @@ msgid "Nothing came back for that. Try another spelling, or the title in its own
 msgstr "Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue d'origine."
 
 #: imports/templates/imports/plex.html
-#: moviebuff/templates/moviebuff/bring_from.html
+#: moviebuff/templates/moviebuff/bring_from.html recap/door_card.py
 #: recap/templates/recap/guest.html
 msgid "Your recap"
 msgstr "Votre récap"
@@ -9243,12 +9243,12 @@ msgstr "Les mieux notés par les membres"
 msgid "Your %(year)s in movies and series"
 msgstr "Votre %(year)s en films et séries"
 
-#: moviebuff/templates/moviebuff/landing.html
+#: moviebuff/templates/moviebuff/landing.html recap/door_card.py
 #: recap/templates/recap/guest_door.html
 msgid "Bring your history and see your recap, no account needed."
 msgstr "Apportez votre historique et voyez votre récap, sans compte."
 
-#: moviebuff/templates/moviebuff/landing.html
+#: moviebuff/templates/moviebuff/landing.html recap/door_card.py
 msgid "See my recap"
 msgstr "Voir mon récap"
 
@@ -11064,12 +11064,12 @@ msgstr "Au %(day)s"
 msgid "The year of @%(name)s"
 msgstr "L’année de @%(name)s"
 
-#: recap/card.py
+#: recap/card.py recap/door_card.py
 #, python-format
 msgid "%(year)s in movies"
 msgstr "%(year)s en films"
 
-#: recap/card.py
+#: recap/card.py recap/door_card.py
 msgid "and in series"
 msgstr "et en séries"
 

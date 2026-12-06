@@ -9,6 +9,7 @@
 ### Fixed
 
 - The front page no longer promises a recap within minutes, before any history is exported.
+- A link to the recap before signing up shows a picture wherever it is pasted.
 
 ## 0.6.0 — 2026-12-05
 
