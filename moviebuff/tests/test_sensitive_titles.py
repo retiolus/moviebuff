@@ -12,6 +12,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from connectors.tmdb_connector import TmdbUnavailable
 from fedi.models import FediActivity
 from fedi.services.topic import spread_to_answers
 from imports.matching import Matcher
@@ -94,13 +95,23 @@ class KeptFromTmdbTests(TestCase):
         self.assertIsNone(ensure_show(7, connector=connector).sensitive_categories)
 
 
+def gone():
+    """What TMDB answers for a title it no longer has."""
+    response = requests.Response()
+    response.status_code = 404
+    return requests.HTTPError("TMDB: HTTP 404", response=response)
+
+
 class BackfillTests(TestCase):
     def run_command(self, connector, **opts):
+        out, err = StringIO(), StringIO()
         with patch(
             "moviebuff.management.commands.backfill_catalogue.TMDbConnector",
             return_value=connector,
-        ):
-            call_command("backfill_catalogue", stdout=StringIO(), stderr=StringIO(), **opts)
+        ) as built:
+            call_command("backfill_catalogue", stdout=out, stderr=err, **opts)
+        self.assertIs(built.call_args.kwargs["raises_unavailable"], True)
+        return out.getvalue(), err.getvalue()
 
     def a_connector(self):
         connector = Mock()
@@ -150,35 +161,53 @@ class BackfillTests(TestCase):
         self.assertNotIn(nobody_keeps.tmdb_id, asked)
         self.assertNotIn(known.tmdb_id, asked)
 
-    def test_a_title_tmdb_will_not_answer_for_is_left_for_the_next_run(self):
-        movie = self.a_title(1)
-        connector = self.a_connector()
-        connector.get_movie_details.side_effect = requests.RequestException("down")
+    def test_a_title_tmdb_no_longer_has_is_sorted_and_one_it_cannot_answer_for_left(self):
+        for error, kinds, said in (
+            (TmdbUnavailable("HTTP 503"), None, "movie 1: no answer from TMDB (HTTP 503)"),
+            (gone(), [], "movie 1: TMDB no longer has it"),
+        ):
+            with self.subTest(said=said):
+                Movie.objects.all().delete()
+                movie = self.a_title(1)
+                connector = self.a_connector()
+                connector.get_movie_details.side_effect = error
 
-        self.run_command(connector)
+                out, err = self.run_command(connector)
 
-        self.assertIsNone(Movie.objects.get(pk=movie.pk).sensitive_categories)
+                self.assertEqual(Movie.objects.get(pk=movie.pk).sensitive_categories, kinds)
+                self.assertIn(said, out + err)
 
     def test_a_limit_counts_titles_read_past_those_tmdb_will_not_answer_for(self):
-        for tmdb_id in range(1, 4):
+        for tmdb_id in range(1, 5):
             self.a_title(tmdb_id)
         connector = self.a_connector()
-        connector.get_movie_details.side_effect = [requests.RequestException("gone"), {}, {}]
+        connector.get_movie_details.side_effect = [TmdbUnavailable("HTTP 503"), gone(), {}, {}]
 
         self.run_command(connector, limit=2)
 
-        self.assertEqual(connector.get_movie_details.call_count, 3)
+        self.assertEqual(connector.get_movie_details.call_count, 4)
         connector.get_tv_details.assert_not_called()
 
-    def test_a_tmdb_that_stops_answering_stops_the_run(self):
+    def test_a_tmdb_that_stops_answering_stops_the_run_but_titles_it_no_longer_has_do_not(self):
         for tmdb_id in range(1, 26):
             self.a_title(tmdb_id)
-        connector = self.a_connector()
-        connector.get_movie_details.side_effect = requests.RequestException("down")
+        for error, asked in ((TmdbUnavailable("ReadTimeout"), 20), (gone(), 25)):
+            with self.subTest(error=error):
+                connector = self.a_connector()
+                connector.get_movie_details.side_effect = error
 
-        self.run_command(connector)
+                self.run_command(connector)
 
-        self.assertEqual(connector.get_movie_details.call_count, 20)
+                self.assertEqual(connector.get_movie_details.call_count, asked)
+
+    def test_the_run_says_how_far_it_is(self):
+        for tmdb_id in range(1, 4):
+            self.a_title(tmdb_id)
+
+        with patch("moviebuff.management.commands.backfill_catalogue.PROGRESS_EVERY", 2):
+            out, _err = self.run_command(self.a_connector())
+
+        self.assertIn("2/3 titles", out)
 
 
 class WhoMeetsWhatTests(TestCase):
