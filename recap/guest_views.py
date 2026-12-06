@@ -21,6 +21,7 @@ from moviebuff.bring_from import render_page, visitor_page_url
 from moviebuff.time_zones import counting_days_for
 from moviebuff.year_page import year_page
 from users.guests import door_open
+from users.invitations import remember_via
 from users.selectors_sign_ups import guest_in, guest_waits
 
 from . import guests
@@ -48,6 +49,7 @@ def door(request):
     _open_door()
     if request.user.is_authenticated:
         return redirect(_member_year(request))
+    remember_via(request)
     guest = guest_in(request)
     if guest is not None and guest.import_jobs.exists():
         return redirect("guest_recap_yours")

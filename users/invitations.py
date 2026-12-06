@@ -10,6 +10,8 @@ from django.core import signing
 SALT = "users.invitations.via"
 # As long as a signed username can be: what is read from an address is cut before it is checked.
 TOKEN_MAX = 256
+# The link a visitor came by, kept for the pages they read before signing up.
+SESSION_KEY = "sign_up_via"
 
 
 def via_token(member) -> str:
@@ -23,6 +25,23 @@ def username_in(token: str) -> str:
         return signing.Signer(salt=SALT).unsign((token or "")[:TOKEN_MAX])
     except signing.BadSignature:
         return ""
+
+
+def remember_via(request) -> None:
+    """Keep the token of the link ``request`` came by, if the server signed it, until a sign-up."""
+    token = (request.GET.get("via") or "")[:TOKEN_MAX]
+    if username_in(token):
+        request.session[SESSION_KEY] = token
+
+
+def via_in(request) -> str:
+    """The token of the link a sign-up came by: in its address, else the one kept."""
+    return request.POST.get("via") or request.GET.get("via") or request.session.get(SESSION_KEY, "")
+
+
+def forget_via(request) -> None:
+    """Drop the kept token once the sign-up it was kept for is sent."""
+    request.session.pop(SESSION_KEY, None)
 
 
 def _in_good_standing():

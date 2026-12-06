@@ -36,7 +36,7 @@
       {% guest_recap_year as door_open %}
       <div{% if door_open %} class="d-grid d-sm-flex gap-2"{% endif %}>
         <a class="btn btn-primary btn-lg" href="{% url 'register' %}?via={{ owner|via_token|urlencode }}">{% translate "Join MovieBuff" %}</a>
-        {% if door_open %}<a class="btn btn-outline-primary btn-lg" href="{% url 'guest_recap' %}">{% translate "Try it without an account" %}</a>{% endif %}
+        {% if door_open %}<a class="btn btn-outline-primary btn-lg" href="{% url 'guest_recap' %}?via={{ owner|via_token|urlencode }}">{% translate "Try it without an account" %}</a>{% endif %}
       </div>
     </div>
     {% if y.wall %}

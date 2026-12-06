@@ -19,7 +19,7 @@ from moviebuff import mail
 from moviebuff.throttle import client_address, within_rolling_budget
 
 from .forms import RegisterForm
-from .invitations import inviter_in
+from .invitations import forget_via, inviter_in, remember_via, via_in
 from .models import CONFIRM_WITHIN, RegistrationMode, SignUpRequest
 from .selectors_sign_ups import (
     guest_in,
@@ -68,8 +68,9 @@ def register(request):
     An invitation that can still be used makes the account without a moderator, whatever the mode.
     """
     code, invite = _invite_from(request)
+    remember_via(request)
     # An invitation code names its own maker, who wins over a link's name.
-    via = "" if invite else (request.POST.get("via") or request.GET.get("via") or "")
+    via = "" if invite else via_in(request)
     inviter = inviter_in(via)
     mode = registration_mode()
     gate = sign_up_settings()
@@ -137,6 +138,7 @@ def _ask(request, form, context, *, approval, invite, inviter):
         unique = get_user_model()._meta.get_field("username").error_messages["unique"]
         form.add_error("username", unique)
         return render(request, "users/register.html", context)
+    forget_via(request)
     if context["guest"] is not None and asked.guest_id is None:
         messages.warning(
             request, _("Your imported history was erased meanwhile. Import it again once in.")

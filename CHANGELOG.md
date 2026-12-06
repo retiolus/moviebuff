@@ -10,6 +10,7 @@
 
 - The front page no longer promises a recap within minutes, before any history is exported.
 - A link to the recap before signing up shows a picture wherever it is pasted.
+- A visitor who came by a friend's recap still joins as that friend's guest.
 
 ## 0.6.0 — 2026-12-05
 

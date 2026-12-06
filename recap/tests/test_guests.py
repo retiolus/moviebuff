@@ -27,6 +27,7 @@ from moderation.models import ModerationAction
 from moderation.selectors_members import member_list
 from moderation.services.local_endings import erase_due_suspensions
 from movies.models import Movie, Watched
+from users.invitations import SESSION_KEY, via_token
 from users.models import GUEST_KEPT_FOR, Restriction, SignUpRequest, SignUpSettings
 from users.services import accept, refuse
 
@@ -202,6 +203,18 @@ class GuestRecapTests(TestCase):
         self.assertEqual(ImportJob.objects.get().user, member)
         self.assertEqual(Watched.objects.filter(user=member).count(), len(TITLES))
         self.assertTrue(member.is_active)
+
+    @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+    def test_a_friends_link_is_kept_from_their_recap_to_the_sign_up(self):
+        friend = get_user_model().objects.create_user("camille", password="pwd")
+        self.client.get(reverse("guest_recap"), {"via": via_token(friend)})
+        self.send()
+
+        self.join()
+
+        member = get_user_model().objects.get(username="bob")
+        self.assertEqual(member.userprofile.invited_by, friend)
+        self.assertNotIn(SESSION_KEY, self.client.session)
 
     @override_settings(REGISTRATION_MODE="approval")
     def test_a_guest_waits_for_its_sign_up_and_ends_unnoticed_without_one(self):
