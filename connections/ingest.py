@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.plugin_payload import (
     EPISODE_ITEM,
+    LIKE,
     MARK_PLAYED,
     MARK_UNPLAYED,
     RATE,
@@ -21,7 +22,6 @@ from connectors.plugin_payload import (
     SEASON_ITEM,
     Watch,
 )
-from connectors.plugin_payload import read as read_payload
 from moviebuff.sensitive_titles import NOT_SHOWN, shown_to
 from moviebuff.viewings import Held
 from notifications.models import Notification
@@ -31,7 +31,7 @@ from users.selectors_restrictions import is_held_back
 from . import plex
 from .entries import ARRIVAL_SPREAD, GRADE, TAKE_BACK, WATCH, subject_of, together
 from .gestures import act, log_burst, take_back_plays
-from .known_services import PLEX, service_named, source_of
+from .known_services import PLEX, said_in, service_named, source_of
 from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
 from .preparing import prepare
@@ -134,7 +134,7 @@ def process(event: InboxEvent) -> InboxEvent:
         return event
     if event.connection.service == PLEX:
         plex.complete(event)
-    watch = read_payload(event.body)
+    watch = said_in(event)
     if watch is None:
         return _settle(
             event,
@@ -227,7 +227,7 @@ def _burst(event, reading) -> InboxEvent:
     """Read every episode marked or unmarked with this one as one gesture."""
     readings = [(event, reading)]
     for sibling in _siblings(event, reading.watch):
-        read = _read(sibling, read_payload(sibling.body))
+        read = _read(sibling, said_in(sibling))
         if not isinstance(read, InboxEvent):
             readings.append((sibling, read))
     placed = [(one, read) for one, read in readings if read.subject is not None]
@@ -272,7 +272,7 @@ def _siblings(event, watch):
         created_at__lte=event.created_at + ARRIVAL_SPREAD,
     )
     for other in near.exclude(pk=event.pk):
-        said = read_payload(other.body)
+        said = said_in(other)
         if (
             said is not None
             and said.event == watch.event
@@ -410,6 +410,8 @@ def _intent(connection, watch):
             # said.
             return "", str(_("No rating came with that, so nothing here was changed."))
         return GRADE, ""
+    if event == LIKE:
+        return "", str(_("A like or a dislike in Jellyfin is not a grade, so nothing was changed."))
     return "", _passed_over(event)
 
 

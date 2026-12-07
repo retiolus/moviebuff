@@ -11,7 +11,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from connectors.plugin_payload import EPISODE_ITEM, RATE, Watch, read
+from connectors.plugin_payload import EPISODE_ITEM, RATE, Watch
 from moviebuff.sensitive_titles import shown_to
 from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import BeforeTheFirst, Held, NotOutYet, before_the_first, same_day_as
@@ -45,7 +45,7 @@ from .gestures import (
 from .gestures import (
     held as held_back,
 )
-from .known_services import source_of
+from .known_services import said_in, source_of
 from .models import InboxEvent, MediaServerConnection, TitleLink
 from .preparing import open_what_a_suggestion_reads
 from .unplaced import (
@@ -368,7 +368,7 @@ def _tick(user, run, episode, event, watch, visibility, source) -> TvWatch | Non
 
 def _hold_item(item: Item, why) -> None:
     """Leave a title's viewings waiting on the member again, for another reason."""
-    pks = [event.pk for event in item.events if read(event.body).event != RATE]
+    pks = [event.pk for event in item.events if said_in(event).event != RATE]
     InboxEvent.objects.filter(pk__in=pks, status=InboxEvent.UNRESOLVED).update(
         held=why, outcome=str(Held(why).label)[:255], updated_at=timezone.now()
     )
@@ -380,9 +380,7 @@ def _settle_item(item: Item, status, outcome, spare=()) -> None:
     Through the queryset: saving a row pushed out of the history raises.
     """
     pks = [
-        event.pk
-        for event in item.events
-        if read(event.body).event != RATE and event.pk not in spare
+        event.pk for event in item.events if said_in(event).event != RATE and event.pk not in spare
     ]
     InboxEvent.objects.filter(pk__in=pks, status=InboxEvent.UNRESOLVED).update(
         status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
@@ -392,7 +390,7 @@ def _settle_item(item: Item, status, outcome, spare=()) -> None:
 def _settle_ratings(user, item, subject, source) -> None:
     """Fill in a rating that was waiting on this title, the way a live event does."""
     for event in item.events:
-        watch = read(event.body)
+        watch = said_in(event)
         if watch.event != RATE:
             continue
         if watch.rating is None:
@@ -507,7 +505,7 @@ def keep_held(*, connection: MediaServerConnection, event_pk: int) -> None:
     if event is None:
         return
     # Placed before the hold: it may reach TMDB.
-    watch, subject = _placed(connection, read(event.body))
+    watch, subject = _placed(connection, said_in(event))
     if subject is None:
         return
     marked = _marked_with(connection, watch) if event.held == Held.REWATCH else {}
@@ -560,7 +558,7 @@ def _marked_with(connection, watch) -> dict:
     """The rewatches one mark left waiting, placed: event, reading and title, by event."""
     marked = {}
     for other in connection.events.filter(status=InboxEvent.UNRESOLVED, held=Held.REWATCH):
-        said = read(other.body)
+        said = said_in(other)
         if together(said.played_at, watch.played_at) and series_key(said) == series_key(watch):
             marked[other.pk] = (other, *_placed(connection, said))
     return marked

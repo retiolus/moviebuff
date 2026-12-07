@@ -12,6 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from connections import ingest, links, tasks, unplaced
+from connections.known_services import PLEX
 from connections.models import InboxEvent, MediaServerConnection, TitleLink
 from connections.tests.test_ingest import (
     AN_EVENING,
@@ -308,6 +309,16 @@ class ConfirmEpisodesTests(LinkCase):
         self.assertIsNotNone(watch.session)
         self.assertEqual(self.notes().count(), 2)
         self.assertEqual(watch.activity.payload["object"]["tv"]["post"], "rating")
+
+    def test_a_waiting_plex_ten_is_five_stars_once_linked(self):
+        MediaServerConnection.objects.filter(pk=self.connection.pk).update(service=PLEX)
+        self.connection.refresh_from_db()
+        event = self.stranded(s22(8))
+        self.stranded(s22(8, "rated", rating=10.0))
+
+        self.confirm((event.pk, self.episodes[1096].pk))
+
+        self.assertEqual(TvWatch.objects.get().rating, 5.0)
 
     def test_a_graded_episode_stays_in_its_evening_and_posts_its_grade(self):
         event = self.stranded(s22(8))

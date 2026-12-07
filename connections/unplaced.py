@@ -13,7 +13,6 @@ from connectors.plugin_payload import (
     MARK_UNPLAYED,
     SCROBBLE,
     Watch,
-    read,
 )
 from fedi.services.tv import episode_code
 from moviebuff.sensitive_titles import shown_to
@@ -34,6 +33,7 @@ from tv.selectors import resolve_subject
 from tv.services.viewings import has_aired
 
 from .entries import together
+from .known_services import said_in
 from .models import InboxEvent, MediaServerConnection, TitleLink
 
 _WATCHED = (SCROBBLE, MARK_PLAYED)
@@ -121,7 +121,7 @@ class Item:
 
     @property
     def watch(self) -> Watch:
-        return self.viewings[-1][1] if self.viewings else read(self.event.body)
+        return self.viewings[-1][1] if self.viewings else said_in(self.event)
 
     @property
     def seen_at(self):
@@ -191,7 +191,7 @@ def held_items(connection: MediaServerConnection) -> tuple[dict, list]:
     others = []
     marks = []
     for event in connection.events.filter(status=InboxEvent.UNRESOLVED).order_by("pk"):
-        watch = read(event.body)
+        watch = said_in(event)
         key = item_key(watch) if watch is not None else None
         if key is None or event.held not in ("", Held.NOT_OUT):
             # A rewatch is answered for everything one mark covered, so it is asked once.

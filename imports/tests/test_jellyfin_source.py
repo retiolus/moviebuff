@@ -117,15 +117,16 @@ class MovieTests(SimpleTestCase):
     def test_a_film_the_member_never_touched_is_left_out(self):
         self.assertEqual(entries(movie_row("3" * 32, "Heat")), [])
 
-    def test_a_grade_out_of_ten_arrives_out_of_five(self):
+    def test_a_grade_out_of_ten_arrives_out_of_five_and_a_like_is_no_grade(self):
         found = entries(
             movie_row("4" * 32, "Heat", Played=True, Rating=9.0),
             movie_row("5" * 32, "Casino", Played=True, Rating=0.0),
+            # Jellyfin keeps a like as 10 and a dislike as 1.
+            movie_row("7" * 32, "Ronin", Played=True, Rating=10.0),
+            movie_row("8" * 32, "Thief", Played=True, Rating=1.0),
         )
 
-        graded, ungraded = found
-        self.assertEqual(graded.rating, 4.5)
-        self.assertIsNone(ungraded.rating)
+        self.assertEqual([entry.rating for entry in found], [4.5, None, None, None])
 
     def test_a_grade_alone_is_worth_an_entry_without_a_shelf(self):
         found = entries(movie_row("6" * 32, "Heat", Rating=7.0))

@@ -14,6 +14,9 @@ SCROBBLE = "scrobble"
 MARK_PLAYED = "markplayed"
 MARK_UNPLAYED = "markunplayed"
 RATE = "rate"
+# Jellyfin keeps a like as a rating of 10 and a dislike as 1: neither is a grade.
+LIKE = "like"
+LIKE_RATINGS = (10, 1)
 
 MOVIE_ITEM = "movie"
 EPISODE_ITEM = "episode"
@@ -74,10 +77,11 @@ class Watch:
         return self.item_kind == MOVIE_ITEM
 
 
-def read(body) -> Watch | None:
+def read(body, *, likes: bool = True) -> Watch | None:
     """Return what one of our plugin's events says, or ``None`` if it is not one.
 
-    An event it does not act on is a :class:`Watch` with an empty ``event``.
+    An event it does not act on is a :class:`Watch` with an empty ``event``. ``likes`` is off for
+    a document said on Plex's behalf: Plex grades out of ten, so its 10 is five stars.
     """
     payload = _payload(body)
     if payload is None:
@@ -93,8 +97,12 @@ def read(body) -> Watch | None:
     series = _mapping(item.get("series"))
     kind = ITEMS.get(_text(item.get("type")), "")
 
+    event = SAID.get(said, "")
+    if likes and event == RATE and _raw_rating(state.get("rating")) in LIKE_RATINGS:
+        event = LIKE
+
     return Watch(
-        event=SAID.get(said, ""),
+        event=event,
         item_kind=kind,
         remote_user_id=normalise_id(payload.get("user_id")),
         remote_user_name=_text(payload.get("user_name")),
@@ -164,15 +172,20 @@ def _ids(node) -> dict:
     }
 
 
-def _rating(value) -> float | None:
-    """Return the grade out of five, from a media server that grades out of ten."""
+def _raw_rating(value) -> float | None:
+    """Return the rating out of ten as sent, or ``None`` when it is not a number."""
     if value is None or isinstance(value, bool):
         return None
     try:
-        rating = float(value)
+        return float(value)
     except (TypeError, ValueError):
         return None
-    if rating <= 0:
+
+
+def _rating(value) -> float | None:
+    """Return the grade out of five, from a media server that grades out of ten."""
+    rating = _raw_rating(value)
+    if rating is None or rating <= 0:
         return None
     return min(rating / 2, 5.0)
 

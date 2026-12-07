@@ -10,6 +10,7 @@ from django.test import SimpleTestCase
 
 from connectors.plugin_payload import (
     EPISODE_ITEM,
+    LIKE,
     MARK_PLAYED,
     MARK_UNPLAYED,
     MOVIE_ITEM,
@@ -87,6 +88,12 @@ class WhatArrivesTests(SimpleTestCase):
 
         self.assertEqual(watch.event, RATE)
         self.assertEqual(watch.rating, 4.5)
+
+    def test_a_like_or_a_dislike_is_not_a_grade(self):
+        for kept_as in (10, 1, "10"):
+            watch = read(an_event(event="rated", state={"played": True, "rating": kept_as}))
+
+            self.assertEqual(watch.event, LIKE)
 
     def test_marking_by_hand_is_a_different_verb_from_playing_through(self):
         # Two switches govern these separately: one verb for both would make one govern the other.

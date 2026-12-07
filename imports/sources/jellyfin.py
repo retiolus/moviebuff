@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime
 import json
 
-from connectors.plugin_payload import normalise_id
+from connectors.plugin_payload import LIKE_RATINGS, normalise_id
 from moviebuff.catalogues import MOVIE, TV
 
 from . import WATCHED as SHELF_WATCHED
@@ -224,12 +224,12 @@ def _ids(provider_ids) -> dict:
 
 
 def _rating(value) -> float | None:
-    """Return the grade out of five, or ``None`` when the member gave none."""
+    """Return the grade out of five, or ``None`` when the member gave none or only a like."""
     try:
         rating = float(value)
     except (TypeError, ValueError):
         return None
-    if not 0 < rating <= MAX_RATING:
+    if not 0 < rating <= MAX_RATING or rating in LIKE_RATINGS:
         return None
     return rating / RATING_SCALE
 

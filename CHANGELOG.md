@@ -12,6 +12,7 @@
 - A link to the recap before signing up shows a picture wherever it is pasted.
 - A visitor who came by a friend's recap still joins as that friend's guest.
 - `backfill_catalogue` says how far it is and no longer stops on titles TMDB has removed.
+- A like or a dislike in Jellyfin no longer becomes a grade.
 
 ## 0.6.0 — 2026-12-05
 

@@ -287,10 +287,16 @@ class WhatItWritesTests(TestCase):
     def test_a_rating_fills_in_a_grade_not_yet_given(self):
         movie = Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)
         self.arrive(a_webhook())
+        viewing = Watched.objects.filter(user=self.user, movie=movie)
 
-        self.arrive(a_webhook("media.rate", rating=8.0))
+        # Plex's ten and one are five stars and half a star, never a Jellyfin like.
+        for given, kept in ((8.0, 4.0), (10.0, 5.0), (1.0, 0.5)):
+            with self.subTest(given):
+                viewing.update(rating=None)
 
-        self.assertEqual(Watched.objects.get(user=self.user, movie=movie).rating, 4.0)
+                self.arrive(a_webhook("media.rate", rating=given))
+
+                self.assertEqual(viewing.get().rating, kept)
 
     def test_switches_off_are_honoured(self):
         Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)

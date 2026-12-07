@@ -9,6 +9,7 @@ from django.utils import timezone
 from connections import preparing, tasks, unplaced
 from connections.models import InboxEvent, TitleLink
 from connections.tests.test_ingest import IngestTestCase, a_film, an_episode, an_event
+from connectors.plugin_payload import read as read_payload
 from fedi.models import FediActivity
 from tv.models import TMDB_SEASONS, TvEpisode, TvSeason, TvShow, TvSourceNumbering, TvWatch
 from tv.tests.test_numbering import APOTHECARY_COURS, APOTHECARY_SEASONS, FakeTmdb, episode_id
@@ -159,7 +160,7 @@ class SuggestionOrderTests(WaitingEpisodesCase):
         TitleLink.objects.create(
             connection=self.connection,
             key="anything",
-            series_key=unplaced.series_key(unplaced.read(episode(3, 4))),
+            series_key=unplaced.series_key(read_payload(episode(3, 4))),
             season_number=3,
             episode_number=4,
             episode=self.episodes[20],

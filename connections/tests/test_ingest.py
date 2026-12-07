@@ -597,6 +597,14 @@ class GradeTests(IngestTestCase):
         self.assertEqual(event.status, InboxEvent.IGNORED)
         self.assertEqual(self.viewings().get().rating, 5.0)
 
+    def test_a_like_leaves_the_viewing_ungraded(self):
+        # Jellyfin Enhanced puts a requested title on its watchlist with a like, kept as 10.
+        event = self.arrive(an_event("rated", a_film(rating=10.0)))
+
+        self.assertEqual(event.status, InboxEvent.IGNORED)
+        self.assertIn("not a grade", event.outcome)
+        self.assertIsNone(self.viewings().get().rating)
+
 
 class BackfillTests(TestCase):
     """The one-shot pull, the only half that calls out; the import pipeline files the result."""

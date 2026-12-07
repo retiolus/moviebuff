@@ -9,6 +9,8 @@ from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
 
+from connectors.plugin_payload import Watch
+from connectors.plugin_payload import read as read_payload
 from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_PLEX
 
 JELLYFIN = "jellyfin"
@@ -111,3 +113,8 @@ def service_named(key: str) -> Service:
 def source_of(connection) -> str:
     """Return what the viewings ``connection`` writes are filed under."""
     return service_named(connection.service).source
+
+
+def said_in(event) -> Watch | None:
+    """Read a stored event as the service that sent it means it."""
+    return read_payload(event.body, likes=event.connection.service != PLEX)
