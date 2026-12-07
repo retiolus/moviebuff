@@ -64,15 +64,25 @@ class UploadTests(TestCase):
         self.assertEqual(job.items.count(), 1)
         queued.assert_called_once_with(job, "fr")
 
-    def test_the_wrong_file_says_so_and_files_nothing(self):
+    def test_the_wrong_file_says_so_files_nothing_and_is_logged_without_its_name(self):
         wrong = io.BytesIO(b"Name,Year\nHeat,1995")
-        wrong.name = "ratings.csv"
+        wrong.name = "letterboxd-someone-ratings.CSV"
 
-        response, queued = self.post(export=wrong)
+        with self.assertLogs("imports.views", "WARNING") as logged:
+            response, queued = self.post(export=wrong)
 
         self.assertContains(response, "not a Letterboxd export", status_code=400)
         self.assertFalse(ImportJob.objects.exists())
         queued.assert_not_called()
+        [line] = logged.output
+        self.assertIn("source=letterboxd files=1 kinds=.csv bytes=19", line)
+        self.assertIn("not a Letterboxd export", line)
+        self.assertNotIn("someone", line)
+
+    def test_the_address_opened_again_leads_back_to_the_imports(self):
+        response = self.client.get(reverse("import_start"))
+
+        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
 
     def test_a_second_import_waits_for_the_first(self):
         self.post()
@@ -146,22 +156,29 @@ class PartedUploadTests(TestCase):
         self.assertEqual(self.handed[0], {"ratings": [], "lists": ["l1.csv"]})
 
     def test_no_file_at_all_is_refused_and_files_nothing(self):
-        response = self.post({})
+        with self.assertLogs("imports.views", "WARNING") as logged:
+            response = self.post({})
 
+        self.assertIn("files=0 kinds= bytes=0", logged.output[0])
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.handed, [])
         self.assertFalse(ImportJob.objects.exists())
 
     def test_every_file_counts_towards_the_limit(self):
-        with patch("imports.forms.MAX_UPLOAD_BYTES", 3):
+        with (
+            patch("imports.forms.MAX_UPLOAD_BYTES", 3),
+            self.assertLogs("imports.views", "WARNING") as logged,
+        ):
             self.post(
                 {
                     "export_ratings": [a_file("a.csv", b"xx")],
-                    "export_lists": [a_file("l.csv", b"xx")],
+                    "export_lists": [a_file("export-john.smith-2026", b"xx")],
                 }
             )
 
         self.assertFalse(ImportJob.objects.exists())
+        self.assertIn("files=2 kinds=.csv,other bytes=4", logged.output[0])
+        self.assertNotIn("smith", logged.output[0])
 
     def test_the_page_draws_one_field_per_kind(self):
         page = self.client.get(LETTERBOXD)

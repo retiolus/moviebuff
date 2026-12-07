@@ -5,6 +5,10 @@ Authorisation is the one thing they own: an import is a member's own history.
 
 from __future__ import annotations
 
+import logging
+import os
+import re
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
@@ -24,6 +28,9 @@ from moviebuff.guest_access import member_or_guest
 from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from moviebuff.viewings import REVIEW_KEPT
 from users.guests import acting, is_guest
+
+logger = logging.getLogger(__name__)
+EXTENSION = re.compile(r"\.[a-z0-9]{1,5}")
 
 # The correction page shows the site's own search page size.
 PER_PAGE = 10
@@ -61,10 +68,35 @@ def _job_page(user, job):
     return redirect("guest_recap_yours") if is_guest(user) else redirect("import_review", job.pk)
 
 
+def _kind(name: str) -> str:
+    extension = os.path.splitext(name)[1].lower()
+    return extension if EXTENSION.fullmatch(extension) else "other"
+
+
+def _refused(request, found, form):
+    """Draw the service's page again with why the file was refused, and log it: nothing else is."""
+    files = [chosen for key in request.FILES for chosen in request.FILES.getlist(key)]
+    # The extension only: an export's file name can carry the member's username.
+    kinds = sorted({_kind(chosen.name or "") for chosen in files})
+    logger.warning(
+        "Import refused: source=%s files=%d kinds=%s bytes=%d reason=%s",
+        found.key,
+        len(files),
+        ",".join(kinds),
+        sum(chosen.size for chosen in files),
+        " ".join(str(error) for errors in form.errors.values() for error in errors),
+    )
+    return render_page(request, found.service_key, status=400, upload_form=form)
+
+
 @member_or_guest(opens=_file_service)
-@require_POST
 def start(request):
     """Read an uploaded export and send it off to be looked up."""
+    if request.method != "POST":
+        # An installed app reopened on the address a refused upload left it on.
+        if request.user.is_authenticated:
+            return redirect(f"{reverse('settings')}?tab=import")
+        return redirect("guest_recap")
     user = acting(request)
     form = UploadForm(request.POST, request.FILES)
     found = sources.source(form["source"].value() or "")
@@ -72,7 +104,7 @@ def start(request):
         # Nothing on any page posts a source this server cannot read.
         return redirect(f"{reverse('settings')}?tab=import")
     if not form.is_valid():
-        return render_page(request, found.service_key, status=400, upload_form=form)
+        return _refused(request, found, form)
     if blocked := selectors.import_blocked(user):
         messages.error(request, blocked)
         return redirect(page_url(user, found.service_key))
@@ -86,7 +118,7 @@ def start(request):
         )
     except services.UnreadableExport as error:
         form.add_error("export", str(error))
-        return render_page(request, found.service_key, status=400, upload_form=form)
+        return _refused(request, found, form)
 
     tasks.queue_scan(job, get_language())
     return _job_page(user, job)
