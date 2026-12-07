@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1 — 2026-12-07
 
 ### Changed
 
@@ -14,6 +14,20 @@
 - `backfill_catalogue` says how far it is and no longer stops on titles TMDB has removed.
 - A like or a dislike in Jellyfin no longer becomes a grade.
 - A refused import file is logged with its reason, and its page reopened leads back to imports.
+
+### Upgrading
+
+From 0.6.0, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.6.1
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.6.0 — 2026-12-05
 
