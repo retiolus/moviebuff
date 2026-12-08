@@ -1,4 +1,5 @@
 import functools
+import unicodedata
 
 import requests
 import tmdbsimple as tmdb
@@ -50,6 +51,34 @@ def _not_adult(results, keep=False) -> list:
     return [result for result in results or [] if keep or not result.get("adult")]
 
 
+def plain_words(query: str) -> str:
+    """Return ``query`` with Latin letters stripped of their accents and punctuation spaced out."""
+    kept = []
+    for char in unicodedata.normalize("NFC", query):
+        kind = unicodedata.category(char)[0]
+        if kind in "PSZC":
+            kept.append(" ")
+        elif kind == "L" and not char.isascii():
+            decomposed = unicodedata.normalize("NFKD", char)
+            base = "".join(part for part in decomposed if not unicodedata.combining(part))
+            kept.append(base if base.isascii() and base.isalpha() else char)
+        else:
+            kept.append(char)
+    return " ".join("".join(kept).split())
+
+
+def _search(kind, query, **params) -> dict:
+    """Ask one of TMDB's searches, again in plain words if the query's own find nothing.
+
+    TMDB answers nothing to some exact titles, such as "Jeanne Dielman, 23, quai du Commerce".
+    """
+    answer = getattr(tmdb.Search(), kind)(query=query, **params)
+    plain = plain_words(query)
+    if not answer.get("total_results") and plain and plain != " ".join(query.split()):
+        answer = getattr(tmdb.Search(), kind)(query=plain, **params)
+    return answer
+
+
 def _keeps_its_key(cls):
     """Guard every read of ``cls`` so a read added later cannot leak the key."""
 
@@ -81,14 +110,11 @@ class TMDbConnector:
         tmdb.REQUESTS_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)
 
     def search_movie(self, query, year=None, adult=False):
-        search = tmdb.Search()
         # ``year`` narrows a title nothing else identifies to one candidate instead of a page of
         # remakes.
-        if year:
-            search.movie(query=query, year=year, include_adult=True)
-        else:
-            search.movie(query=query, include_adult=True)
-        return _not_adult(search.results, adult)
+        narrowed = {"year": year} if year else {}
+        answer = _search("movie", query, include_adult=True, **narrowed)
+        return _not_adult(answer.get("results"), adult)
 
     def get_movie_details(self, movie_id, append=None):
         movie = tmdb.Movies(movie_id)
@@ -129,17 +155,14 @@ class TMDbConnector:
         return None
 
     def search_tv(self, query, year=None, adult=False):
-        search = tmdb.Search()
         # TMDB narrows a series by the year it started, under its own name for it.
-        if year:
-            search.tv(query=query, first_air_date_year=year, include_adult=True)
-        else:
-            search.tv(query=query, include_adult=True)
-        return _not_adult(search.results, adult)
+        narrowed = {"first_air_date_year": year} if year else {}
+        answer = _search("tv", query, include_adult=True, **narrowed)
+        return _not_adult(answer.get("results"), adult)
 
     def search_page(self, kind, query, *, page=1, year=None, language=None):
         """Return one page of a search, adult titles kept for the caller to drop."""
-        params = {"query": query, "page": page}
+        params = {"page": page}
         if kind != "person":
             # Asked for titles only: adult performers would push the people a reader means off
             # the one page read.
@@ -150,7 +173,7 @@ class TMDbConnector:
             params["year"] = year
         elif year and kind == "tv":
             params["first_air_date_year"] = year
-        answer = getattr(tmdb.Search(), kind)(**params)
+        answer = _search(kind, query, **params)
         if kind == "person":
             answer["results"] = _not_adult(answer.get("results"))
         return answer

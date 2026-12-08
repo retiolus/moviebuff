@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Searching a long exact title with accents or commas finds it.
+
 ## 0.6.1 — 2026-12-07
 
 ### Changed

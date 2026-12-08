@@ -563,10 +563,11 @@ class TitleSearchTests(TestCase):
 
     @patch("connectors.tmdb_connector.tmdb")
     def test_a_title_tmdb_flags_adult_is_never_a_candidate(self, tmdb):
-        tmdb.Search.return_value.results = [
+        found = [
             {"id": 1, "title": "White Lily", "release_date": "2016-01-01", "adult": True},
             {"id": 2, "title": "White Lily", "release_date": "2016-02-27", "adult": False},
         ]
+        tmdb.Search.return_value.movie.return_value = {"results": found, "total_results": 2}
         tmdb.Movies.return_value.info.return_value = {"id": 2, "title": "White Lily"}
 
         match = Matcher(connector=TMDbConnector(api_key="k")).match(movie_entry("White Lily", 2016))

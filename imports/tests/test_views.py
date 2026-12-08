@@ -818,10 +818,11 @@ class FindTests(TestCase):
 
     @patch("connectors.tmdb_connector.tmdb")
     def test_titles_tmdb_flags_adult_are_never_offered(self, tmdb):
-        tmdb.Search.return_value.results = [
+        found = [
             {"id": 1, "title": "Heat Pornographic", "release_date": "1995-01-01", "adult": True},
             {"id": 949, "title": "Heat", "release_date": "1995-12-15", "adult": False},
         ]
+        tmdb.Search.return_value.movie.return_value = {"results": found, "total_results": 2}
 
         response = self.client.get(reverse("import_find", args=[self.item.pk]))
 

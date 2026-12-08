@@ -10,7 +10,7 @@ from connectors.tmdb_connector import TMDbConnector
 class TmdbTvConnectorTests(SimpleTestCase):
     @patch("connectors.tmdb_connector.tmdb")
     def test_search_tv_returns_the_results_list(self, tmdb):
-        tmdb.Search.return_value.results = [{"id": 1399}]
+        tmdb.Search.return_value.tv.return_value = {"results": [{"id": 1399}], "total_results": 1}
         connector = TMDbConnector(api_key="k")
         self.assertEqual(connector.search_tv("thrones"), [{"id": 1399}])
         tmdb.Search.return_value.tv.assert_called_once_with(query="thrones", include_adult=True)
@@ -19,8 +19,12 @@ class TmdbTvConnectorTests(SimpleTestCase):
     def test_every_search_asks_for_adult_titles_and_drops_them_unless_kept(self, tmdb):
         # TMDB hides some titles that are not adult unless asked to include adult ones.
         found = [{"id": 1, "adult": False}, {"id": 2, "adult": True}, {"id": 3}]
-        tmdb.Search.return_value.results = found
-        tmdb.Search.return_value.movie.return_value = {"results": found, "total_pages": 1}
+        for call in ("movie", "tv"):
+            getattr(tmdb.Search.return_value, call).return_value = {
+                "results": found,
+                "total_results": 3,
+                "total_pages": 1,
+            }
         connector = TMDbConnector(api_key="k")
         for read, call, kept in (
             (lambda: connector.search_movie("antiporno", year=2017), "movie", [1, 3]),
@@ -34,6 +38,52 @@ class TmdbTvConnectorTests(SimpleTestCase):
                 self.assertEqual([hit["id"] for hit in read()], kept)
                 asked = getattr(tmdb.Search.return_value, call).call_args.kwargs
                 self.assertIs(asked["include_adult"], True)
+
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_a_search_finding_nothing_is_asked_again_without_accents_or_punctuation(self, tmdb):
+        # TMDB finds some exact titles only once stripped this way.
+        connector = TMDbConnector(api_key="k")
+        cases = [
+            ("The Happiest Day of Olli Mäki", "The Happiest Day of Olli Maki"),
+            ("Jeanne Dielman, 23, quai du Commerce", "Jeanne Dielman 23 quai du Commerce"),
+            ("Nắng", "Nang"),
+            ("Olli Ma\u0308ki", "Olli Maki"),
+            ("ﬁlm™", "film"),
+            ("機動戦士ガンダム", None),
+            ("हिन्दी मीडियम", None),
+            ("Heat ", None),
+        ]
+        for read, call in (
+            (lambda query: connector.search_movie(query, year=2016), "movie"),
+            (lambda query: connector.search_tv(query), "tv"),
+            (lambda query: connector.search_page("movie", query)["results"], "movie"),
+        ):
+            for query, plain in cases:
+                with self.subTest(call=call, query=query):
+                    endpoint = getattr(tmdb.Search.return_value, call)
+                    endpoint.reset_mock()
+                    endpoint.side_effect = lambda query, missed=query, **_: (
+                        {"results": [], "total_results": 0, "total_pages": 0}
+                        if query == missed
+                        else {"results": [{"id": 1}], "total_results": 1, "total_pages": 1}
+                    )
+
+                    found = read(query)
+
+                    asked = [kwargs.pop("query") for _, kwargs in endpoint.call_args_list]
+                    self.assertEqual(asked, [query, plain] if plain else [query])
+                    self.assertEqual(found, [{"id": 1}] if plain else [])
+                    first, *again = [kwargs for _, kwargs in endpoint.call_args_list]
+                    self.assertEqual(again, [first] if plain else [])
+
+        with self.subTest("found at once"):
+            endpoint = tmdb.Search.return_value.movie
+            endpoint.reset_mock()
+            endpoint.side_effect = None
+            endpoint.return_value = {"results": [{"id": 2}], "total_results": 1}
+
+            self.assertEqual(connector.search_movie("Démons"), [{"id": 2}])
+            endpoint.assert_called_once_with(query="Démons", include_adult=True)
 
     @patch("connectors.tmdb_connector.tmdb")
     def test_a_search_for_people_does_not_ask_for_adult_ones(self, tmdb):
