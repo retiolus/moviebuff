@@ -33,7 +33,7 @@ CANDIDATES = 20
 YEARS_EARLIER = 1
 YEARS_LATER = 2
 
-# The best-rated namesake wins when rated by KNOWN or more and BETTER_KNOWN times its runner-up.
+# The most-voted namesake wins with KNOWN votes or more and BETTER_KNOWN times its runner-up's.
 BETTER_KNOWN = 10
 KNOWN = 100
 
@@ -536,7 +536,7 @@ def _far_better_known(entry, results, is_movie) -> list:
     if (
         _votes(best) >= KNOWN
         and _votes(best) >= BETTER_KNOWN * _votes(runner_up)
-        and not _only_others_in_its_year(entry, best, results)
+        and not _known_namesake_in_its_year(entry, best, results)
     ):
         return [best]
     return results
@@ -546,11 +546,11 @@ def _votes(result) -> int:
     return result.get("vote_count") or 0
 
 
-def _only_others_in_its_year(entry, best, results) -> bool:
-    """Whether a namesake carries the source's very year that the best rated does not."""
+def _known_namesake_in_its_year(entry, best, results) -> bool:
+    """Whether a known namesake carries the source's very year that the most voted does not."""
     if not entry.year or _year_of(best) == entry.year:
         return False
-    return any(_year_of(result) == entry.year for result in results)
+    return any(_year_of(result) == entry.year and _votes(result) >= KNOWN for result in results)
 
 
 def _exactly_named(title, results, is_movie) -> list:

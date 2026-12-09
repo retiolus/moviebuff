@@ -587,6 +587,14 @@ class TitleSearchTests(TestCase):
                 2,
                 False,
             ),
+            (
+                "released after its festival year",
+                "Split",
+                2016,
+                [(2, "2016-09-26", 59), (1, "2017-01-19", 18914)],
+                1,
+                True,
+            ),
         ]
         for label, title, year, found, expected, certain in cases:
             with self.subTest(label):
