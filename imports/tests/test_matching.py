@@ -547,19 +547,61 @@ class TitleSearchTests(TestCase):
 
         self.assertTrue(match.certain)
 
-    def test_two_titles_matching_exactly_is_offered_but_not_ticked(self):
-        connector = a_connector(
-            search_movie=[
-                {"id": 1, "title": "Heat", "release_date": "1995-12-15"},
-                {"id": 2, "title": "Heat", "release_date": "1995-01-01"},
-            ]
-        )
+    def test_two_titles_matching_exactly_are_ticked_only_when_one_is_far_better_known(self):
+        cases = [
+            (
+                "unknown both",
+                "Heat",
+                1995,
+                [(1, "1995-12-15", None), (2, "1995-01-01", None)],
+                1,
+                False,
+            ),
+            ("close", "Heat", 1995, [(1, "1995-12-15", 900), (2, "1995-01-01", 200)], 1, False),
+            ("both obscure", "Heat", 1995, [(1, "1995-12-15", 40), (2, "1995-01-01", 0)], 1, False),
+            (
+                "a short beside it",
+                "Aladdin",
+                1992,
+                [
+                    (812, "1992-11-25", 12459),
+                    (343693, "1992-04-27", 69),
+                    (357528, "1992-11-16", 15),
+                ],
+                812,
+                True,
+            ),
+            (
+                "ranked second",
+                "Arrival",
+                2016,
+                [(472349, "2016-05-25", 9), (329865, "2016-11-10", 20326)],
+                329865,
+                True,
+            ),
+            (
+                "a later release",
+                "Heat",
+                1995,
+                [(2, "1995-01-01", 150), (1, "1996-01-01", 3000)],
+                2,
+                False,
+            ),
+        ]
+        for label, title, year, found, expected, certain in cases:
+            with self.subTest(label):
+                connector = a_connector(
+                    search_movie=[
+                        {"id": tmdb_id, "title": title, "release_date": day, "vote_count": votes}
+                        for tmdb_id, day, votes in found
+                    ]
+                )
 
-        match = Matcher(connector=connector).match(movie_entry("Heat", 1995))
+                match = Matcher(connector=connector).match(movie_entry(title, year))
 
-        self.assertFalse(match.certain)
-        self.assertEqual(match.movie.tmdb_id, 1)
-        self.assertTrue(match.note)
+                self.assertEqual(match.movie.tmdb_id, expected)
+                self.assertEqual(match.certain, certain)
+                self.assertEqual(not match.note, certain)
 
     @patch("connectors.tmdb_connector.tmdb")
     def test_a_title_tmdb_flags_adult_is_never_a_candidate(self, tmdb):

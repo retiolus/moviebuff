@@ -6,6 +6,7 @@
 
 - Searching a long exact title with accents or commas finds it.
 - A live-action movie or series that TMDB tags hentai is no longer filed as hentai.
+- An imported movie no longer waits for confirmation because an obscure short shares its title.
 
 ## 0.6.1 — 2026-12-07
 

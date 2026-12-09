@@ -33,6 +33,10 @@ CANDIDATES = 20
 YEARS_EARLIER = 1
 YEARS_LATER = 2
 
+# The best-rated namesake wins when rated by KNOWN or more and BETTER_KNOWN times its runner-up.
+BETTER_KNOWN = 10
+KNOWN = 100
+
 # How far a title of the other kind may be dated from a source's year.
 YEARS_APART_ACROSS_KINDS = 1
 
@@ -376,6 +380,8 @@ class Matcher:
 
         Certain means the given kind, one exact title match and the year still on the question.
         """
+        if exact:
+            results = _far_better_known(entry, results, is_movie)
         note = _why(entry, results, found, is_movie=is_movie, exact=exact)
         if exact and not note and not _in_its_years(entry, results[0], is_movie):
             note = _("TMDB dates this title %(found)s, not %(year)s.") % {
@@ -520,6 +526,31 @@ def _why(entry, results, found, *, is_movie, exact) -> str:
             % {"year": entry.year}
         )
     return " ".join(str(line) for line in said)
+
+
+def _far_better_known(entry, results, is_movie) -> list:
+    """Narrow exact films to the one far better known than its namesakes."""
+    if not is_movie or len(results) < 2:
+        return results
+    best, runner_up = sorted(results, key=_votes, reverse=True)[:2]
+    if (
+        _votes(best) >= KNOWN
+        and _votes(best) >= BETTER_KNOWN * _votes(runner_up)
+        and not _only_others_in_its_year(entry, best, results)
+    ):
+        return [best]
+    return results
+
+
+def _votes(result) -> int:
+    return result.get("vote_count") or 0
+
+
+def _only_others_in_its_year(entry, best, results) -> bool:
+    """Whether a namesake carries the source's very year that the best rated does not."""
+    if not entry.year or _year_of(best) == entry.year:
+        return False
+    return any(_year_of(result) == entry.year for result in results)
 
 
 def _exactly_named(title, results, is_movie) -> list:
