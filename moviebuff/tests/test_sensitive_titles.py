@@ -1,10 +1,12 @@
 """Sensitive titles: the kinds TMDB files them under, and how each reader meets them."""
 
 import datetime
+from importlib import import_module
 from io import StringIO
 from unittest.mock import Mock, patch
 
 import requests
+from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.core.management import call_command
@@ -34,6 +36,7 @@ from tv.services.catalogue import ensure_show
 
 NOW = timezone.now()
 ECCHI = {"keywords": {"results": [{"id": 1, "name": "Ecchi"}]}}
+HENTAI = {"keywords": {"keywords": [{"id": 2, "name": "hentai"}]}}
 PORN, EROTICA = ["pornography"], ["erotica"]
 
 
@@ -58,12 +61,63 @@ class ReadingTheAnswerTests(SimpleTestCase):
             ({"adult": False}, None),
             ({"adult": True, "keywords": {"keywords": [{"name": "softcore"}]}}, PORN + EROTICA),
             ({"adult": False, "keywords": {"keywords": [{"name": "Hentai"}]}}, ["hentai"]),
+            ({**HENTAI, "genres": [{"id": 16, "name": "Animation"}]}, ["hentai"]),
+            ({**HENTAI, "genres": [{"id": 18, "name": "Drama"}]}, []),
+            (
+                {
+                    "keywords": {"results": [{"name": "hentai"}, {"name": "anime"}]},
+                    "genres": [{"id": 18, "name": "Drama"}],
+                },
+                ["hentai"],
+            ),
             (ECCHI, ["ecchi"]),
             ({"keywords": {"keywords": [{"name": "heist"}]}}, []),
             ({"title": "Nothing said"}, None),
         ):
             with self.subTest(payload=payload):
                 self.assertEqual(categories_in(payload), kinds)
+
+
+class FiledBeforeTests(TestCase):
+    def test_a_title_tagged_hentai_outside_animation_loses_the_kind(self):
+        films = {
+            "live": a_film(1, "Demonlover", ["hentai"]),
+            "anime": a_film(2, "Belladonna of Sadness", ["hentai"]),
+            "unread": a_film(3, "Not read yet", ["hentai"]),
+        }
+        Movie.objects.filter(pk=films["live"].pk).update(genres=["Drama", "Thriller"])
+        Movie.objects.filter(pk=films["anime"].pk).update(genres=["Animation", "Drama"])
+        shows = {
+            key: TvShow.objects.create(
+                tmdb_id=tmdb_id,
+                title="Show",
+                genres=genres,
+                is_anime=key == "anime",
+                sensitive_categories=["hentai", "ecchi"],
+            )
+            for tmdb_id, key, genres in (
+                (4, "live", ["Drama"]),
+                (5, "animated", ["Animation"]),
+                (6, "unread", []),
+                (7, "anime", ["Comedy"]),
+            )
+        }
+
+        for name in (
+            "movies.migrations.0053_hentai_only_animated",
+            "tv.migrations.0049_hentai_only_animated",
+        ):
+            import_module(name).forwards(apps, None)
+
+        kept = {
+            key: Movie.objects.get(pk=film.pk).sensitive_categories for key, film in films.items()
+        }
+        self.assertEqual(kept, {"live": [], "anime": ["hentai"], "unread": ["hentai"]})
+        kept = {
+            key: TvShow.objects.get(pk=show.pk).sensitive_categories for key, show in shows.items()
+        }
+        both = ["hentai", "ecchi"]
+        self.assertEqual(kept, {"live": ["ecchi"], "animated": both, "unread": both, "anime": both})
 
 
 class KeptFromTmdbTests(TestCase):

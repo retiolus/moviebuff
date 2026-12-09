@@ -36,6 +36,9 @@ KEYWORDS = {
     Category.ECCHI: frozenset({"ecchi"}),
 }
 
+# TMDB's genre for animation, the same number for films and series.
+ANIMATION = 16
+
 # The strictest of a title's kinds decides how it is treated.
 STRICTNESS = (Treatment.SHOWN, Treatment.WARNING, Treatment.HIDDEN)
 
@@ -52,7 +55,21 @@ def categories_in(data) -> list[str] | None:
     # A film's keywords come as {"keywords": [...]}, a series' as {"results": [...]}.
     entries = keywords.get("keywords") or keywords.get("results") or []
     named = {str(entry.get("name") or "").casefold() for entry in entries}
-    return found + [kind.value for kind, words in KEYWORDS.items() if not named.isdisjoint(words)]
+    kinds = [kind for kind, words in KEYWORDS.items() if not named.isdisjoint(words)]
+    if "anime" not in named and not _animated(data):
+        kinds = [kind for kind in kinds if kind != Category.HENTAI]
+    return found + [kind.value for kind in kinds]
+
+
+def _animated(data) -> bool:
+    """Whether TMDB files the title under animation; ``True`` when it names no genre.
+
+    TMDB tags some live-action films "hentai" for a scene, such as Demonlover.
+    """
+    genres = data.get("genres")
+    if not genres:
+        return True
+    return any(isinstance(genre, dict) and genre.get("id") == ANIMATION for genre in genres)
 
 
 def strictest(treatments) -> str:
