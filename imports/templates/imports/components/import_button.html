@@ -1,0 +1,1 @@
+{% load i18n %}<button type="submit" class="btn btn-primary" id="import-confirm"{% if oob %} hx-swap-oob="true"{% endif %}>{% blocktranslate count counter=ticked %}Import {{ counter }} title{% plural %}Import {{ counter }} titles{% endblocktranslate %}</button>

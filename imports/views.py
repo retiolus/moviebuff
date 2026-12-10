@@ -12,7 +12,7 @@ import re
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import urlencode
 from django.utils.translation import get_language
@@ -147,6 +147,7 @@ def review(request, job_id):
             **_trail(job),
             "counts": services.counts(job),
             "progress": services.progress(job),
+            "ticked": None if appended else services.unwritten(job).count(),
             "left_out": _left_out(job),
             "review_kept": REVIEW_KEPT,
             "half": shown[0],
@@ -257,7 +258,11 @@ def ticks(request, job_id):
         return redirect("import_review", job_id=job.pk)
     _keep_ticked(request, job)
     if from_script:
-        return HttpResponse(status=204)
+        return render(
+            request,
+            "imports/components/import_button.html",
+            {"ticked": services.unwritten(job).count(), "oob": True},
+        )
     pages = _pages(request.POST)
     review = _review_url(job, pages)
     if item := _item_named(job, request.POST.get("find")):

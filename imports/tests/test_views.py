@@ -352,9 +352,12 @@ class ReviewTests(TestCase):
     def test_the_page_puts_what_needs_a_decision_first(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 
-        self.assertContains(response, "Check these first")
+        self.assertContains(response, "To check")
         self.assertContains(response, "Ready to import")
         self.assertContains(response, "No exact match")
+        self.assertContains(response, '<a href="#import-ready">1 ready</a>', html=True)
+        self.assertContains(response, '<a href="#import-doubtful">1 to check</a>', html=True)
+        self.assertContains(response, "Import 1 title<")
 
     def test_a_row_shows_what_the_export_said_and_what_was_found_for_it(self):
         wrong = ImportItem.objects.create(
@@ -467,8 +470,15 @@ class ReviewTests(TestCase):
         ticks = reverse("import_ticks", args=[self.job.pk])
         ticked = {"keep": [str(self.doubtful.pk)]}
 
+        quiet = self.client.post(
+            ticks,
+            {"keep": [str(self.doubtful.pk), str(self.sure.pk)]},
+            headers={"HX-Request": "true"},
+        )
+        self.assertContains(quiet, "Import 2 titles")
+        self.assertContains(quiet, 'hx-swap-oob="true"')
         quiet = self.client.post(ticks, ticked, headers={"HX-Request": "true"})
-        self.assertEqual(quiet.status_code, 204)
+        self.assertContains(quiet, "Import 1 title<")
         self.doubtful.refresh_from_db()
         self.sure.refresh_from_db()
         self.assertEqual((self.doubtful.selected, self.sure.selected), (True, False))
@@ -502,7 +512,9 @@ class ReviewTests(TestCase):
         ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.APPLIED)
         review = reverse("import_review", args=[self.job.pk])
         page = self.client.get(review)
-        self.assertContains(page, "1 imported · 1 to check")
+        self.assertContains(
+            page, '1 imported · <a href="#import-doubtful">1 to check</a>', html=True
+        )
         self.assertContains(page, reverse("import_finish", args=[self.job.pk]), count=2)
         self.assertNotContains(page, reverse("import_discard", args=[self.job.pk]))
 
@@ -664,7 +676,7 @@ class ReviewPagesTests(TestCase):
     def test_a_big_import_is_drawn_a_page_of_each_part_at_a_time(self):
         review = reverse("import_review", args=[self.job.pk])
 
-        with self.assertNumQueries(20):
+        with self.assertNumQueries(21):
             page = self.client.get(review)
 
         # As many queries whatever the number of rows drawn, once the page's own reads are cached.
@@ -672,7 +684,7 @@ class ReviewPagesTests(TestCase):
             with (
                 self.subTest(size=size),
                 patch("imports.selectors.REVIEW_PAGE", size),
-                self.assertNumQueries(15),
+                self.assertNumQueries(16),
             ):
                 self.client.get(review)
 

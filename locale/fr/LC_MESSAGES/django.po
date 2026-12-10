@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:57+0100\n"
+"POT-Creation-Date: 2026-12-10 20:52+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2009,6 +2009,13 @@ msgstr "C'est celui-ci"
 msgid "Movies"
 msgstr "Films"
 
+#: imports/templates/imports/components/import_button.html
+#, python-format
+msgid "Import %(counter)s title"
+msgid_plural "Import %(counter)s titles"
+msgstr[0] "Importer %(counter)s titre"
+msgstr[1] "Importer %(counter)s titres"
+
 #: imports/templates/imports/components/item_row.html
 msgid "Your export"
 msgstr "Votre export"
@@ -2404,15 +2411,15 @@ msgstr[0] "%(counter)s n'a pas pu être écrit."
 msgstr[1] "%(counter)s n'ont pas pu être écrits."
 
 #: imports/templates/imports/review.html
-msgid "Check these first"
-msgstr "À vérifier d'abord"
+msgid "To check"
+msgstr "À vérifier"
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
-msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
-msgstr[0] "MovieBuff n'a pas été sûr de %(counter)s titre. Il est laissé décoché — regardez-le, cochez-le s'il est juste, ou trouvez le bon."
-msgstr[1] "MovieBuff n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés — regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
+msgid "MovieBuff wasn't sure about %(counter)s title, left unticked. It can wait: the import stays open."
+msgid_plural "MovieBuff wasn't sure about %(counter)s titles, left unticked. They can wait: the import stays open."
+msgstr[0] "MovieBuff n'a pas été sûr de %(counter)s titre, laissé décoché. Il peut attendre : l'import reste ouvert."
+msgstr[1] "MovieBuff n'a pas été sûr de %(counter)s titres, laissés décochés. Ils peuvent attendre : l'import reste ouvert."
 
 #: imports/templates/imports/review.html
 msgid "Ready to import"
@@ -2424,10 +2431,6 @@ msgid "%(counter)s title was found beyond doubt. Untick anything you would rathe
 msgid_plural "%(counter)s titles were found beyond doubt. Untick anything you would rather not import."
 msgstr[0] "%(counter)s titre a été trouvé sans doute possible. Décochez ce que vous préférez ne pas importer."
 msgstr[1] "%(counter)s titres ont été trouvés sans doute possible. Décochez ce que vous préférez ne pas importer."
-
-#: imports/templates/imports/review.html
-msgid "Import what is ticked"
-msgstr "Importer ce qui est coché"
 
 #: imports/templates/imports/review.html
 #: moviebuff/templates/moviebuff/pwa/prompts.html

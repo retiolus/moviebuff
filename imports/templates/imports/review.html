@@ -91,7 +91,7 @@
 {% else %}
 {% translate "Finish this import? Titles not imported yet stay out." as finish_question %}
 <div class="import-summary d-flex flex-wrap align-items-center gap-2 mb-3 py-2 px-3 rounded border">
-  <p class="flex-grow-1 mb-0">{% import_tally written.total|add:kept_as_is.total ready.total doubtful.total set_aside.total %}</p>
+  <p class="flex-grow-1 mb-0">{% import_tally written.total|add:kept_as_is.total ready.total doubtful.total set_aside.total linked=True %}</p>
   {% if written_any %}
   <form method="post" action="{% url 'import_finish' job.pk %}" data-confirm="{{ finish_question }}">
     {% csrf_token %}
@@ -109,9 +109,9 @@
 
   {% if doubtful %}
   <section class="import-half mt-4" id="import-doubtful" aria-labelledby="import-doubtful-title">
-    <h2 id="import-doubtful-title" class="h5">{% translate "Check these first" %}</h2>
+    <h2 id="import-doubtful-title" class="h5">{% translate "To check" %}</h2>
     <p class="text-body-secondary small">
-      {% blocktranslate count counter=doubtful.total %}MovieBuff wasn't sure about {{ counter }} title. It is left unticked — look at it, tick it if it is right, or find the right one.{% plural %}MovieBuff wasn't sure about {{ counter }} titles. They are left unticked — look at them, tick the ones that are right, or find the right ones.{% endblocktranslate %}
+      {% blocktranslate count counter=doubtful.total %}MovieBuff wasn't sure about {{ counter }} title, left unticked. It can wait: the import stays open.{% plural %}MovieBuff wasn't sure about {{ counter }} titles, left unticked. They can wait: the import stays open.{% endblocktranslate %}
     </p>
     {% include 'imports/components/half.html' with half=doubtful %}
   </section>
@@ -128,7 +128,7 @@
   {% endif %}
 
   <div class="import-actions d-flex flex-wrap gap-2 mt-4 py-3">
-    <button type="submit" class="btn btn-primary">{% translate "Import what is ticked" %}</button>
+    {% include 'imports/components/import_button.html' %}
     {% if written_any %}
     <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'import_finish' job.pk %}" data-confirm="{{ finish_question }}">{% translate "Finish the import" %}</button>
     {% endif %}
