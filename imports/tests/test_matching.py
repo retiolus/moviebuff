@@ -402,7 +402,6 @@ class TmdbFindTests(TestCase):
         )
 
         self.assertEqual(match.show.tmdb_id, 95479)
-        self.assertFalse(match.certain)
 
     def test_tmdb_being_out_falls_through_rather_than_raising(self):
         connector = a_connector()
@@ -709,14 +708,27 @@ class TitleSearchTests(TestCase):
                 self.assertEqual(found, expected)
                 self.assertFalse(match.certain)
 
-    def test_a_title_with_no_year_is_never_certain(self):
-        connector = a_connector(search_movie=[{"id": 129, "title": "Spirited Away"}])
+    def test_a_title_with_no_year_is_certain_only_as_its_one_exact_match(self):
+        cases = (
+            ("alone", [{"id": 129, "title": "Spirited Away"}], True),
+            (
+                "a remake",
+                [
+                    {"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"},
+                    {"id": 130, "title": "Spirited Away", "release_date": "2027-01-01"},
+                ],
+                False,
+            ),
+        )
+        for label, found, certain in cases:
+            with self.subTest(label):
+                connector = a_connector(search_movie=found)
 
-        match = Matcher(connector=connector).match(movie_entry("Spirited Away"))
+                match = Matcher(connector=connector).match(movie_entry("Spirited Away"))
 
-        self.assertEqual(match.movie.tmdb_id, 129)
-        # An exact title alone is a remake away from the wrong film.
-        self.assertFalse(match.certain)
+                self.assertEqual(match.movie.tmdb_id, 129)
+                self.assertEqual(match.certain, certain)
+                self.assertEqual(bool(match.note), not certain)
 
     def test_the_year_is_dropped_when_it_finds_nothing_at_all(self):
         connector = Mock()

@@ -379,7 +379,7 @@ class Matcher:
     def _take(self, entry, results, found, *, is_movie, exact) -> Match:
         """Catalogue the first of these, and say how much it is worth.
 
-        Certain means the given kind, one exact title match and the year still on the question.
+        Certain means the given kind, one exact title match and any year still on the question.
         """
         if exact:
             results = _far_better_known(entry, results, is_movie)
@@ -389,9 +389,7 @@ class Matcher:
                 "found": _year_of(results[0]),
                 "year": entry.year,
             }
-        return self._catalogue(
-            entry, results[0], is_movie, certain=not note and bool(entry.year), note=note
-        )
+        return self._catalogue(entry, results[0], is_movie, certain=not note, note=note)
 
     def _search(self, entry, is_movie) -> _Found | None:
         """Ask one catalogue for the title, narrowed by year, then widened."""

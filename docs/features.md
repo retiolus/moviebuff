@@ -150,7 +150,7 @@ See [federation.md](federation.md) for what travels between servers.
 - **An import stays open until you finish it**: the import button writes what is ticked and not written yet, counting it as you tick, and the rest waits for you, counted at the top of the page as imported, ready, to check and left out; ready and to check lead to their part of the page. Each part of the page shows fifty titles at a time, a series whole, and Show more adds the next fifty; your ticks are kept as you tick, from one page to the next, and when you leave the page. Your lists fill as each part is written.
 - Finish the import, at the top of the page and in the bar below it, ends it; what is not imported yet stays out. Leaving out the last title still waiting finishes it too. Before anything is written, an import is discarded instead.
 - Each title to check can be left out from the list, and taken back while the import is open.
-- A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.
+- A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later, or, when your list gives no year, when no other title has that exact name; a movie dated more than a year before it is never offered.
 - A movie in your list that TMDB knows only as a series is ticked when it is the one series of that exact title first aired the year your list gives.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.

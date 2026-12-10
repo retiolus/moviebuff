@@ -9,6 +9,7 @@
 - An imported movie no longer waits for confirmation because an obscure namesake shares its title.
 - An imported movie that is a series of the same title and year arrives ticked.
 - The import button counts what it imports, and the counts at the top lead to their titles.
+- An imported title without a year arrives ticked when it is the only one of its exact name.
 
 ## 0.6.1 — 2026-12-07
 
