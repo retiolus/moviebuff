@@ -351,7 +351,8 @@ class Matcher:
     def _by_title(self, entry) -> Match:
         """Look the title up in the catalogue the source named, then the other.
 
-        Letterboxd files series as films: the other is asked when inexact, never certain.
+        Letterboxd files series as films: the other is asked when inexact, certain only for the
+        one series of that exact title and year.
         """
         own = self._search(entry, entry.is_movie)
         if own is None:
@@ -510,7 +511,7 @@ def _mapping_by_mal_id(entries) -> dict:
 def _why(entry, results, found, *, is_movie, exact) -> str:
     """Say, in one line for the review page, what is short of certain; empty means certain."""
     said = []
-    if is_movie != entry.is_movie:
+    if is_movie != entry.is_movie and not _the_series_it_names(entry, results, found, exact=exact):
         said.append(
             _("Your export named this a movie, and this is a series of that name.")
             if entry.is_movie
@@ -526,6 +527,18 @@ def _why(entry, results, found, *, is_movie, exact) -> str:
             % {"year": entry.year}
         )
     return " ".join(str(line) for line in said)
+
+
+def _the_series_it_names(entry, results, found, *, exact) -> bool:
+    """Whether a source's movie is the one series of its exact title, first aired that year."""
+    return (
+        entry.is_movie
+        and exact
+        and found.dated
+        and len(results) == 1
+        and bool(entry.year)
+        and _year_of(results[0]) == entry.year
+    )
 
 
 def _far_better_known(entry, results, is_movie) -> list:

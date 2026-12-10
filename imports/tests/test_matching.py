@@ -759,17 +759,23 @@ class CrossKindTests(TestCase):
         self.assertTrue(match.certain)
         connector.search_tv.assert_not_called()
 
-    def test_a_film_that_is_only_a_series_is_found_and_left_for_the_member(self):
-        connector = a_connector(
-            search_tv=[{"id": 95479, "name": "Chernobyl", "first_air_date": "2019-05-06"}]
-        )
+    def test_a_film_that_is_only_a_series_is_ticked_only_if_alone_and_of_its_year(self):
+        chernobyl = {"id": 95479, "name": "Chernobyl", "first_air_date": "2019-05-06"}
+        namesake = {"id": 95480, "name": "Chernobyl", "first_air_date": "2019-01-01"}
+        for series, certain in (
+            ([chernobyl], True),
+            ([{**chernobyl, "first_air_date": "2020-05-06"}], False),
+            ([chernobyl, namesake], False),
+        ):
+            with self.subTest(series=series):
+                connector = a_connector(search_tv=series)
 
-        match = Matcher(connector=connector).match(movie_entry("Chernobyl", 2019))
+                match = Matcher(connector=connector).match(movie_entry("Chernobyl", 2019))
 
-        self.assertEqual(match.show.tmdb_id, 95479)
-        self.assertIsNone(match.movie)
-        self.assertFalse(match.certain)
-        self.assertIn("series", str(match.note))
+                self.assertEqual(match.show.tmdb_id, 95479)
+                self.assertIsNone(match.movie)
+                self.assertEqual(match.certain, certain)
+                self.assertEqual("series" in str(match.note), not certain)
 
     def test_a_series_that_is_only_a_film_is_found_the_same_way(self):
         connector = a_connector(
@@ -815,7 +821,7 @@ class CrossKindTests(TestCase):
 
         self.assertIsNone(match.movie)
         self.assertEqual(match.show.tmdb_id, 249042)
-        self.assertFalse(match.certain)
+        self.assertTrue(match.certain)
 
 
 class SeasonOfASeriesTests(TestCase):

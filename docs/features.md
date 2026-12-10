@@ -151,6 +151,7 @@ See [federation.md](federation.md) for what travels between servers.
 - Finish the import, at the top of the page and in the bar below it, ends it; what is not imported yet stays out. Leaving out the last title still waiting finishes it too. Before anything is written, an import is discarded instead.
 - Each title to check can be left out from the list, and taken back while the import is open.
 - A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.
+- A movie in your list that TMDB knows only as a series is ticked when it is the one series of that exact title first aired the year your list gives.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
 - An import left open is in your account menu, with how many titles are still to check, and on its service's page with Carry on and Finish the import. Another import, or a Jellyfin library pull, waits until it is finished.
