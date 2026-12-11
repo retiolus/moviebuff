@@ -163,7 +163,7 @@ def draw(facts: Facts, until: datetime.date | None = None) -> dict:
         "grades": grade_rows(facts.grades),
         "countries": countries(read),
         "languages": languages(read),
-        "best": best_rated(facts.grades),
+        "best": best_rated(facts.grades, times=facts.times, others=facts.others),
         "best_by_others": [] if facts.grades else best_by_others(seen(read), facts.others),
         "directors": directors,
         "actors": actors,

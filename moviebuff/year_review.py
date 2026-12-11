@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from django.db.models import Q
+from django.db.models import Count, Max, Q
 from django.db.models.functions import ExtractYear
 from django.urls import reverse
 
@@ -337,11 +337,58 @@ def graded_row(title, kind: str, grade: float | None) -> dict:
     return {"title": title, "kind": kind, "href": href, "mine": grade}
 
 
-def best_rated(rows: list[dict], keep: int = 5) -> list[dict]:
-    """The highest graded films and series, a tie read by title."""
-    return sorted(rows, key=lambda row: (-row["mine"], row["title"].display_title.casefold()))[
-        :keep
-    ]
+def seen_times(
+    user, year: int, rows: list[dict], visible: tuple[str, ...] | None = None
+) -> dict[tuple[str, int], tuple[int, datetime.datetime]]:
+    """How many times each title of ``rows`` was seen in ``year``, and when last.
+
+    A series counts as many times as its most seen episode.
+    """
+    films = [row["title"].pk for row in rows if row["kind"] == MOVIE]
+    shows = [row["title"].pk for row in rows if row["kind"] == SERIES]
+    times = {}
+    viewings = in_year(
+        narrowed(Watched.objects.filter(user=user, movie_id__in=films), visible), year
+    )
+    for row in viewings.values("movie_id").annotate(n=Count("pk"), last=Max("watched_date")):
+        times[(MOVIE, row["movie_id"])] = (row["n"], row["last"])
+    episodes = in_year(
+        narrowed(TvWatch.objects.filter(user=user, episode__season__show_id__in=shows), visible),
+        year,
+    )
+    for row in episodes.values("episode__season__show_id", "episode_id").annotate(
+        n=Count("pk"), last=Max("watched_date")
+    ):
+        key = (SERIES, row["episode__season__show_id"])
+        n, last = times.get(key, (0, row["last"]))
+        times[key] = (max(n, row["n"]), max(last, row["last"]))
+    return times
+
+
+def best_rated(
+    rows: list[dict],
+    *,
+    times: dict[tuple[str, int], tuple[int, datetime.datetime]],
+    others: dict[tuple[str, int], float],
+    keep: int = 5,
+) -> list[dict]:
+    """The highest graded films and series.
+
+    A tie goes to the most seen, then the best graded by others, then the latest seen.
+    """
+
+    def order(row: dict) -> tuple:
+        key = (row["kind"], row["title"].pk)
+        seen, last = times.get(key, (1, None))
+        return (
+            -row["mine"],
+            -seen,
+            -others.get(key, -1),
+            -last.timestamp() if last else 0,
+            row["title"].display_title.casefold(),
+        )
+
+    return sorted(rows, key=order)[:keep]
 
 
 def most_seen_people(read: Year) -> tuple[list, list]:

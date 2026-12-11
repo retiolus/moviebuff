@@ -13,7 +13,7 @@ from moviebuff import year_charts
 from moviebuff.viewing_dates import Precision
 from moviebuff.year_against import against_others, others_for
 from moviebuff.year_facts import Facts, gather, revive, snapshot
-from moviebuff.year_page import offered_years, wall_size
+from moviebuff.year_page import draw, offered_years, wall_size
 from moviebuff.year_review import (
     best_rated,
     caught_up,
@@ -219,10 +219,45 @@ class SeriesYearTests(TestCase):
         film = Movie.objects.create(title="A film", tmdb_vote_average=6.0)
         Watched.objects.create(user=self.user, movie=film, watched_date=at(2026, 5, 2), rating=3)
         rows = graded(self.user, read_year(self.user, 2026))
-        self.assertEqual([row["title"] for row in best_rated(rows)], [self.show, film])
+        self.assertEqual(
+            [row["title"] for row in best_rated(rows, times={}, others={})], [self.show, film]
+        )
         compared = {row["title"]: row for row in compare(self.user, rows)["rows"]}
         self.assertEqual(compared[film]["others"], 3.0)
         self.assertNotIn(self.show, compared)
+
+    def test_equal_grades_go_to_the_most_seen_then_others_then_the_latest_seen(self):
+        self.show.tmdb_vote_average = 1.0
+        self.show.save(update_fields=["tmdb_vote_average"])
+        for day in (1, 9):
+            self.tick(self.episodes[0], at(2026, 2, day))
+        TvWatch.objects.create(
+            user=self.user, show=self.show, rating=5, watched_date=at(2026, 2, 9)
+        )
+        films = {}
+        for title, tmdb, days in [
+            ("Alpha", 6.0, [3]),
+            ("Beta", 7.0, [1, 20]),
+            ("Charlie", 9.0, [2]),
+            ("Delta", 6.0, [4]),
+            ("Echo", 9.5, [5]),
+        ]:
+            films[title] = Movie.objects.create(title=title, tmdb_vote_average=tmdb)
+            for day in days:
+                Watched.objects.create(
+                    user=self.user,
+                    movie=films[title],
+                    watched_date=at(2026, 3, day),
+                    rating=4 if title == "Echo" else 5,
+                )
+        kept = snapshot(gather(self.user, 2026, before=False))
+        best = [row["title"] for row in draw(revive(kept))["best"]]
+        self.assertEqual(
+            best, [films["Beta"], self.show, films["Charlie"], films["Delta"], films["Alpha"]]
+        )
+        del kept["times"]
+        best = [row["title"].pk for row in draw(revive(kept))["best"]]
+        self.assertEqual(best[:2], [films["Charlie"].pk, films["Beta"].pk])
 
     def test_a_special_weighs_on_neither_side_of_a_series_grade(self):
         specials = TvSeason.objects.create(show=self.show, season_number=0)

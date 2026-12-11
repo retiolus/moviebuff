@@ -5,6 +5,7 @@
 ### Changed
 
 - A recap counting private entries can be posted too, saying how many the post shows.
+- Titles graded alike in the year's best rated are ordered by viewings, then others' grades.
 
 ### Fixed
 

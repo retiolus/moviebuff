@@ -20,6 +20,7 @@ from moviebuff.year_review import (
     graded_row,
     read_year,
     seen,
+    seen_times,
     totals,
 )
 from movies.models import Movie
@@ -33,6 +34,7 @@ class Facts:
     read: Year
     grades: list = field(default_factory=list)
     others: dict = field(default_factory=dict)
+    times: dict = field(default_factory=dict)
     finished: set = field(default_factory=set)
     caught: list = field(default_factory=list)
     waiting_since: datetime.datetime | None = None
@@ -44,10 +46,12 @@ def gather(user, year: int, visible: tuple[str, ...] | None = None, *, before=Tr
     read = read_year(user, year, visible)
     caught, since = caught_up(user, read, visible)
     previous = totals(read_year(user, year - 1, visible)) if before else None
+    grades = graded(user, read, visible)
     return Facts(
         read=read,
-        grades=graded(user, read, visible),
+        grades=grades,
         others=others_for(user, seen(read)),
+        times=seen_times(user, year, grades, visible),
         finished=finished_shows(user, {show.pk for show, _ in read.episodes}, visible),
         caught=caught,
         waiting_since=since,
@@ -66,6 +70,7 @@ def snapshot(facts: Facts) -> dict:
         "episodes": [_viewing(show.pk, viewing) for show, viewing in read.episodes],
         "grades": [[row["kind"], row["title"].pk, row["mine"]] for row in facts.grades],
         "others": [[kind, pk, grade] for (kind, pk), grade in facts.others.items()],
+        "times": [[kind, pk, n, last.isoformat()] for (kind, pk), (n, last) in facts.times.items()],
         "finished": sorted(facts.finished),
         "caught": [movie.pk for movie in facts.caught],
         "waiting_since": facts.waiting_since.isoformat() if facts.waiting_since else None,
@@ -113,6 +118,11 @@ def revive(data: dict) -> Facts:
             if pk in titles[kind]
         ],
         others={(kind, pk): grade for kind, pk, grade in data["others"]},
+        # An older snapshot has no times: its ties go to the others' grades.
+        times={
+            (kind, pk): (n, datetime.datetime.fromisoformat(last))
+            for kind, pk, n, last in data.get("times", [])
+        },
         finished=set(data["finished"]),
         caught=[movies[pk] for pk in data["caught"] if pk in movies],
         waiting_since=datetime.datetime.fromisoformat(since) if since else None,
