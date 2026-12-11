@@ -68,8 +68,8 @@ class Recap(models.Model):
         }.get(self.audience)
 
     @property
-    def post_visibilities(self) -> list[str]:
-        """Who a post linking this recap may reach: nobody the entries it counts are kept from."""
+    def discreet_visibilities(self) -> list[str]:
+        """Who a post of it reaches without showing an entry to anyone it was kept from."""
         counted = set(self.visible or Visibility.values)
         return [
             visibility
@@ -77,6 +77,9 @@ class Recap(models.Model):
             if visibility != Visibility.DIRECT and counted <= set(sayable_in(visibility))
         ]
 
+
+# Who a recap's post may reach, whatever entries it counts: its member chose them.
+POST_VISIBILITIES = [Visibility.PUBLIC, Visibility.UNLISTED, Visibility.FOLLOWERS]
 
 # The horizontal picture, named beside the stories' moments where a member picks pictures.
 POST = "post"

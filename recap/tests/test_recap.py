@@ -422,6 +422,29 @@ class PublishingTests(TestCase):
         for n in range(5):
             movie = Movie.objects.create(title=f"Posted {n}", genres=["Drama"])
             Watched.objects.create(user=cls.user, movie=movie, watched_date=at(n + 1))
+        kept = Movie.objects.create(title="Kept back")
+        for day, visibility in (
+            (at(9), Visibility.FOLLOWERS),
+            (at(10), Visibility.DIRECT),
+            (at(9).replace(year=YEAR - 1), Visibility.DIRECT),
+        ):
+            Watched.objects.create(
+                user=cls.user, movie=kept, watched_date=day, visibility=visibility
+            )
+        # Left out of the recap, so out of the count too.
+        hidden = Movie.objects.create(title="Hidden", sensitive_categories=["erotica"])
+        Watched.objects.create(
+            user=cls.user, movie=hidden, watched_date=at(9), visibility=Visibility.FOLLOWERS
+        )
+        show = TvShow.objects.create(title="Graded alone")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        episode = TvEpisode.objects.create(season=season, episode_number=1)
+        TvWatch.objects.create(
+            user=cls.user, episode=episode, watched_date=at(3), visibility=Visibility.FOLLOWERS
+        )
+        TvWatch.objects.create(
+            user=cls.user, show=show, rating=4, watched_date=at(3), visibility=Visibility.DIRECT
+        )
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -438,28 +461,38 @@ class PublishingTests(TestCase):
         made = self.client.post(reverse("recap_make", args=[1]), {"audience": "public"})
         self.assertEqual(made.status_code, 404)
 
-    def test_a_post_reaches_no_reader_the_entries_it_counts_were_kept_from(self):
-        offered = {
-            Recap.Audience.PUBLIC: [Visibility.PUBLIC, Visibility.UNLISTED, Visibility.FOLLOWERS],
-            Recap.Audience.FOLLOWERS: [Visibility.FOLLOWERS],
-            Recap.Audience.EVERYTHING: [],
+    def test_any_recap_is_posted_to_whom_its_member_picks_told_what_it_shows(self):
+        expected = {
+            Recap.Audience.PUBLIC: (Visibility.PUBLIC, None),
+            Recap.Audience.FOLLOWERS: (Visibility.FOLLOWERS, "will see 2 entries that aren"),
+            Recap.Audience.EVERYTHING: (Visibility.FOLLOWERS, "will see 4 entries that aren"),
         }
-        for audience, visibilities in offered.items():
+        for audience, (preset, warning) in expected.items():
             with self.subTest(audience=audience):
-                recap = make_recap(user=self.user, year=YEAR, audience=audience, today=IN_JANUARY)
-                self.assertEqual(recap.post_visibilities, visibilities)
-                form = self.client.get(reverse("recap_manage", args=[YEAR])).context["publish"]
-                if visibilities:
-                    choices = [value for value, _label in form.fields["visibility"].choices]
-                    self.assertEqual(choices, visibilities)
+                make_recap(user=self.user, year=YEAR, audience=audience, today=IN_JANUARY)
+                page = self.client.get(reverse("recap_manage", args=[YEAR]))
+                form = page.context["publish"]
+                choices = [value for value, _label in form.fields["visibility"].choices]
+                self.assertEqual(
+                    choices, [Visibility.PUBLIC, Visibility.UNLISTED, Visibility.FOLLOWERS]
+                )
+                self.assertEqual(form.initial["visibility"], preset)
+                if warning:
+                    self.assertContains(page, warning)
                 else:
-                    self.assertIsNone(form)
-        self.assertContains(self.post(follow=True), "Choose who sees the post again.")
+                    self.assertNotContains(page, "Whoever reads the post")
+        self.assertEqual(self.post().status_code, 302)
+        self.assertEqual(
+            FediActivity.objects.get(actor=self.user.fediactor).payload["object"]["to"],
+            ["https://www.w3.org/ns/activitystreams#Public"],
+        )
+        refused = self.post({"visibility": Visibility.DIRECT}, follow=True)
+        self.assertContains(refused, "Choose who sees the post again.")
         with self.assertRaises(ValidationError):
             publish_recap(
-                user=self.user, year=YEAR, text="Mine", visibility=Visibility.FOLLOWERS, link="/"
+                user=self.user, year=YEAR, text="Mine", visibility=Visibility.DIRECT, link="/"
             )
-        self.assertFalse(FediActivity.objects.filter(actor=self.user.fediactor).exists())
+        self.assertEqual(FediActivity.objects.filter(actor=self.user.fediactor).count(), 1)
 
     def test_a_recap_not_made_yet_cannot_be_posted(self):
         self.assertEqual(self.post().status_code, 404)

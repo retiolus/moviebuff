@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 21:57+0100\n"
+"POT-Creation-Date: 2026-12-11 19:41+0100\n"
 "PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -2096,6 +2096,15 @@ msgstr "Hau da"
 msgid "Movies"
 msgstr "Filmak"
 
+#: imports/templates/imports/components/import_button.html
+#, fuzzy, python-format
+#| msgid "%(counter)s title"
+#| msgid_plural "%(counter)s titles"
+msgid "Import %(counter)s title"
+msgid_plural "Import %(counter)s titles"
+msgstr[0] "Izenburu %(counter)s"
+msgstr[1] "%(counter)s izenburu"
+
 #: imports/templates/imports/components/item_row.html
 msgid "Your export"
 msgstr "Zure esportazioa"
@@ -2522,15 +2531,17 @@ msgstr[0] "Ezin izan dira %(failed)s erregistratu."
 msgstr[1] "Ezin izan dira %(failed)s erregistratu."
 
 #: imports/templates/imports/review.html
-msgid "Check these first"
-msgstr "Egiaztatu hauek lehenik"
+#, fuzzy
+#| msgid "To come"
+msgid "To check"
+msgstr "Etortzeke"
 
 #: imports/templates/imports/review.html
 #, fuzzy, python-format
 #| msgid "This server was not sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
 #| msgid_plural "This server was not sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
-msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
-msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+msgid "MovieBuff wasn't sure about %(counter)s title, left unticked. It can wait: the import stays open."
+msgid_plural "MovieBuff wasn't sure about %(counter)s titles, left unticked. They can wait: the import stays open."
 msgstr[0] "Zerbitzariak ez daki ziur %(counter)s izenburu zein den. Markatu gabe utzi du: aztertu, markatu zuzena bada edo aurkitu egokia."
 msgstr[1] "Zerbitzariak ez daki ziur %(counter)s izenburu zein diren. Markatu gabe utzi ditu: aztertu, markatu zuzenak badira edo aurkitu egokiak."
 
@@ -2546,10 +2557,6 @@ msgid "%(counter)s title was found beyond doubt. Untick anything you would rathe
 msgid_plural "%(counter)s titles were found beyond doubt. Untick anything you would rather not import."
 msgstr[0] "%(counter)s izenburu zalantzarik gabe aurkitu da eta markatuta dago. Desmarkatu kanpoan utzi nahi duzuna."
 msgstr[1] "%(counter)s izenburu zalantzarik gabe aurkitu dira eta markatuta daude. Desmarkatu kanpoan utzi nahi dituzunak."
-
-#: imports/templates/imports/review.html
-msgid "Import what is ticked"
-msgstr "Inportatu markatutakoak"
 
 #: imports/templates/imports/review.html
 #: moviebuff/templates/moviebuff/pwa/prompts.html
@@ -11953,6 +11960,13 @@ msgstr ""
 #| msgid "Found on MovieBuff"
 msgid "Post it on MovieBuff"
 msgstr "MovieBuff aplikazioan aurkitua"
+
+#: recap/templates/recap/manage.html
+#, python-format
+msgid "Whoever reads the post will see %(counter)s entry that isn't public."
+msgid_plural "Whoever reads the post will see %(counter)s entries that aren't public."
+msgstr[0] ""
+msgstr[1] ""
 
 #: recap/templates/recap/manage.html
 #, fuzzy

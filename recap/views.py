@@ -30,8 +30,8 @@ from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
 from .descriptions import card_words
 from .forms import PicturesForm, PublishForm, RecapForm
-from .models import POST, Moment, Recap, RecapPicture
-from .selectors import picture_bytes, picture_files
+from .models import POST, POST_VISIBILITIES, Moment, Recap, RecapPicture
+from .selectors import not_public, picture_bytes, picture_files
 from .services import (
     can_make,
     can_remake,
@@ -80,6 +80,7 @@ def manage(request, year):
             "closes_on": recap_closes_on(year),
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
             "publish": _publish_form(request.user, recap),
+            "not_public": not_public(recap) if recap else 0,
             "picks": _picks(recap, stories),
             "most": PICTURES_MOST,
             "stories": stories,
@@ -114,9 +115,8 @@ def _picks(recap, stories: list[dict]) -> list[dict]:
 
 
 def _publish_form(user, recap) -> PublishForm | None:
-    """The form posting the recap's link, or ``None`` when no post may carry it."""
-    offered = recap.post_visibilities if recap else []
-    if not offered:
+    """The form posting the recap's link, or ``None`` before it is made."""
+    if recap is None:
         return None
     usual = shareable(default_for(user))
     stops_on = recap.stops_on()
@@ -129,9 +129,9 @@ def _publish_form(user, recap) -> PublishForm | None:
     return PublishForm(
         initial={
             "text": text,
-            "visibility": usual if usual in offered else offered[0],
+            "visibility": usual if usual in recap.discreet_visibilities else Visibility.FOLLOWERS,
         },
-        visibilities=offered,
+        visibilities=POST_VISIBILITIES,
     )
 
 
@@ -165,7 +165,7 @@ def make(request, year):
 def publish(request, year):
     _known(year)
     recap = get_object_or_404(Recap.objects.defer("card"), user=request.user, year=year)
-    form = PublishForm(request.POST, visibilities=recap.post_visibilities)
+    form = PublishForm(request.POST, visibilities=POST_VISIBILITIES)
     if not form.is_valid():
         if "visibility" in form.errors:
             messages.error(request, _("Choose who sees the post again."))

@@ -23,7 +23,7 @@ from users.models import language_of
 
 from . import card, stories, tasks
 from .descriptions import descriptions
-from .models import POST, BannerDismissal, Recap, RecapPicture
+from .models import POST, POST_VISIBILITIES, BannerDismissal, Recap, RecapPicture
 from .selectors import picture_files
 
 
@@ -132,14 +132,11 @@ def publish_recap(
     pictures: list[str] | tuple[str, ...] = (),
     language: str = "",
 ):
-    """Post the recap's link from the member's account, worded as they wrote it, with ``pictures``.
-
-    Never to more readers than the entries it counts were kept for.
-    """
+    """Post the recap's link from the member's account, in their words, with ``pictures``."""
     recap = Recap.objects.select_related("user").filter(user=user, year=year).defer("card").first()
     if recap is None:
         raise ValidationError(_("Make the recap before posting it."))
-    if visibility not in recap.post_visibilities:
+    if visibility not in POST_VISIBILITIES:
         raise ValidationError(_("Choose who sees the post again."))
     return write_recap_note(
         owner=user,

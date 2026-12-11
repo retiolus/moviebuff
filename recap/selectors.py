@@ -7,8 +7,12 @@ import datetime
 from django.db.models import F
 from django.utils import timezone
 
+from fedi.audience import OPEN_VISIBILITIES
+from moviebuff.sensitive import Category, without_kinds
+from moviebuff.visibility import narrowed
 from moviebuff.year_review import FEWEST_VIEWINGS, in_year, recap_year, titles_seen_in
 from movies.models import Watched
+from tv.models import TvWatch
 
 from .models import POST, BannerDismissal, Recap
 
@@ -68,6 +72,29 @@ def _drawn(user, year: int) -> dict:
         if url not in posters:
             posters.append(url)
     return {"year": year, "posters": posters[:BANNER_POSTERS]}
+
+
+def not_public(recap) -> int:
+    """How many of the entries ``recap`` shows not everyone may read: viewings and series grades."""
+    if recap.audience == Recap.Audience.PUBLIC:
+        return 0
+    films = without_kinds(Watched.objects.filter(user=recap.user_id), Category.values)
+    episodes = without_kinds(
+        TvWatch.objects.filter(user=recap.user_id, episode__isnull=False),
+        Category.values,
+        ("episode__season__show",),
+    )
+    seen = [in_year(narrowed(rows, recap.visible), recap.year) for rows in (films, episodes)]
+    shows = seen[1].values("episode__season__show")
+    graded = (
+        narrowed(TvWatch.objects.filter(user=recap.user_id, episode__isnull=True), recap.visible)
+        .filter(rating__isnull=False, show__in=shows)
+        .exclude(visibility__in=OPEN_VISIBILITIES)
+        .values("show")
+        .distinct()
+    )
+    hidden = [rows.exclude(visibility__in=OPEN_VISIBILITIES).count() for rows in seen]
+    return sum(hidden) + graded.count()
 
 
 def recap_years(user) -> set[int]:

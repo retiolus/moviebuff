@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 20:52+0100\n"
+"POT-Creation-Date: 2026-12-11 19:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -11456,6 +11456,13 @@ msgstr ""
 #: recap/templates/recap/manage.html
 msgid "Post it on MovieBuff"
 msgstr ""
+
+#: recap/templates/recap/manage.html
+#, python-format
+msgid "Whoever reads the post will see %(counter)s entry that isn't public."
+msgid_plural "Whoever reads the post will see %(counter)s entries that aren't public."
+msgstr[0] ""
+msgstr[1] ""
 
 #: recap/templates/recap/manage.html
 msgid "Count"

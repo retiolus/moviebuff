@@ -58,6 +58,9 @@
           {{ publish.visibility }}
           <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% translate "Post" %}</button>
         </div>
+        {% if not_public %}
+        <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{% blocktranslate count counter=not_public %}Whoever reads the post will see {{ counter }} entry that isn't public.{% plural %}Whoever reads the post will see {{ counter }} entries that aren't public.{% endblocktranslate %}</p>
+        {% endif %}
       </div>
     </form>
     {% endif %}

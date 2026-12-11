@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- A recap counting private entries can be posted too, saying how many the post shows.
+
 ### Fixed
 
 - Searching a long exact title with accents or commas finds it.

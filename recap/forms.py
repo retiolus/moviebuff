@@ -14,7 +14,7 @@ class RecapForm(forms.ModelForm):
     class Meta:
         model = Recap
         fields = ["audience"]
-        widgets = {"audience": forms.RadioSelect}
+        widgets = {"audience": forms.RadioSelect(attrs={"class": "form-check-input"})}
 
 
 class PublishForm(forms.Form):
