@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-10 20:52+0100\n"
-"PO-Revision-Date: 2026-11-30 04:30+0000\n"
+"PO-Revision-Date: 2026-12-11 07:42+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
 "Language: ca\n"
@@ -20,13 +20,13 @@ msgstr ""
 #: activities/utils.py
 #, python-format
 msgid "Rated %(rating)s/5 %(stars)s"
-msgstr ""
+msgstr "Valorat %(rating)s/5 %(stars)s"
 
 #: activities/utils.py
 #, python-format
 msgctxt "content warning"
 msgid "Spoiler: %(subject)s"
-msgstr ""
+msgstr "Espòiler: %(subject)s"
 
 #: connections/entries.py
 msgid "Nothing in this catalogue answers to that movie."
@@ -42,11 +42,11 @@ msgstr "Res en aquest catàleg no respon a aquesta sèrie."
 
 #: connections/entries.py
 msgid "A season on its own does not say which series it belongs to."
-msgstr ""
+msgstr "Una temporada sola no diu a quina sèrie pertany."
 
 #: connections/entries.py
 msgid "MovieBuff has no shelf for that kind of item."
-msgstr ""
+msgstr "MovieBuff no té prestatge per a aquest gènere d'element."
 
 #: connections/forms.py
 msgid "The address of your server"
@@ -54,7 +54,7 @@ msgstr "L'adreça del vostre servidor"
 
 #: connections/forms.py
 msgid "The address you watch at"
-msgstr ""
+msgstr "L'adreça a la qual mireu"
 
 #: connections/forms.py
 msgid "Your server fills this in when you type your code there. Change it if you watch at another address, or empty it for no link at all."
@@ -78,7 +78,7 @@ msgstr "El compte del qual la biblioteca serà llegida"
 
 #: connections/forms.py
 msgid "Only for a key belonging to the whole server rather than to you."
-msgstr ""
+msgstr "Només per a una clau pertanyent al servidor sencer més aviat que vostre."
 
 #: connections/forms.py
 msgid "That choice could not be read."
@@ -86,7 +86,7 @@ msgstr ""
 
 #: connections/forms.py
 msgid "Title"
-msgstr ""
+msgstr "Títol"
 
 #: connections/gestures.py
 msgid "This viewing was already recorded from your media server."
