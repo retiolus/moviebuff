@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-12-07 21:57+0100\n"
-"PO-Revision-Date: 2026-11-25 08:27+0000\n"
+"PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
 "Language: eu\n"
@@ -46,10 +46,8 @@ msgid "A season on its own does not say which series it belongs to."
 msgstr "Denboraldi batek, bere kabuz, ez du adierazten zein telesaili dagokion."
 
 #: connections/entries.py
-#, fuzzy
-#| msgid "This server has no shelf for that kind of item."
 msgid "MovieBuff has no shelf for that kind of item."
-msgstr "Zerbitzari honek ez du mota horretako elementuentzako atalik."
+msgstr "MovieBuff-ek ez du mota horretako elementuentzako atalik."
 
 #: connections/forms.py
 msgid "The address of your server"
@@ -158,22 +156,16 @@ msgid "This came from %(name)s, which is not the account this connection is pair
 msgstr "Hau %(name)s kontutik etorri da, baina konexio hau ez dago kontu horrekin lotuta."
 
 #: connections/ingest.py
-#, fuzzy
-#| msgid "Viewings from this server are switched off for this connection."
 msgid "Viewings are switched off for this connection."
-msgstr "Zerbitzari honetako ikustaldiak desgaituta daude konexio honetan."
+msgstr "Ikustaldiak desgaituta daude konexio honetan."
 
 #: connections/ingest.py
-#, fuzzy
-#| msgid "Marks made on this server are switched off for this connection."
 msgid "Marks from your server are switched off for this connection."
-msgstr "Zerbitzari honetan egindako markak desgaituta daude konexio honetan."
+msgstr "Zerbitzari honetako markak desgaituta daude konexio honetan."
 
 #: connections/ingest.py
-#, fuzzy
-#| msgid "Ratings from this server are switched off for this connection."
 msgid "Ratings are switched off for this connection."
-msgstr "Zerbitzari honetako balorazioak desgaituta daude konexio honetan."
+msgstr "Balorazioak desgaituta daude konexio honetan."
 
 #: connections/ingest.py
 msgid "No rating came with that, so nothing here was changed."
@@ -189,10 +181,8 @@ msgid "Nothing is recorded here for a %(event)s event."
 msgstr "Ez dago %(event)s gertaeraren erregistrorik hemen."
 
 #: connections/ingest.py
-#, fuzzy
-#| msgid "This server does not act on that kind of event."
 msgid "MovieBuff does not act on that kind of event."
-msgstr "Zerbitzari honek ez ditu mota horretako gertaerak kudeatzen."
+msgstr "MovieBuff-ek ez ditu mota horretako gertaerak kudeatzen."
 
 #: connections/known_services.py
 msgid "What I watch to the end"
@@ -1293,10 +1283,8 @@ msgid "Movies & series"
 msgstr "Filmak edo telesailak"
 
 #: fedi/templates/fedi/components/feed_topics.html
-#, fuzzy
-#| msgid "The post"
 msgid "My posts"
-msgstr "Argitalpena"
+msgstr "Nire argitalpenak"
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
@@ -1354,10 +1342,9 @@ msgid "This server's moderators limit the server this comes from: what it posts 
 msgstr "Zerbitzari honetako moderatzaileek jatorrizko zerbitzaria mugatu dute: bertako kontuak jarraitzen ez dituztenen jarioetan ez dira haren argitalpenak agertzen."
 
 #: fedi/templates/fedi/components/remote_follow.html
-#, fuzzy, python-format
-#| msgid "Hello %(name)s,"
+#, python-format
 msgid "Follow %(name)s"
-msgstr "Kaixo %(name)s,"
+msgstr "Jarraitu %(name)s"
 
 #: fedi/templates/fedi/components/remote_follow.html
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -1377,14 +1364,11 @@ msgstr "Hasi saioa"
 
 #: fedi/templates/fedi/components/remote_follow.html
 msgid "On Mastodon or elsewhere?"
-msgstr ""
+msgstr "Mastodonen edo beste inon?"
 
 #: fedi/templates/fedi/components/remote_follow.html
-#, fuzzy
-#| msgctxt "report origin"
-#| msgid "Another server"
 msgid "Your server"
-msgstr "Beste zerbitzari bat"
+msgstr "Zure zerbitzaria"
 
 #: fedi/templates/fedi/components/remote_list_row.html
 #: fedi/templates/fedi/remote_list.html
@@ -1415,10 +1399,8 @@ msgid "Accounts you follow"
 msgstr "Jarraitzen dituzun kontuak"
 
 #: fedi/templates/fedi/feed.html
-#, fuzzy
-#| msgid "This hashtag is not listed on this server."
 msgid "This hashtag is not listed here."
-msgstr "Traola hau ez dago zerbitzari honetan zerrendatuta."
+msgstr "Traola hau ez dago hemen zerrendatuta."
 
 #: fedi/templates/fedi/feed.html
 #, fuzzy
@@ -1443,10 +1425,8 @@ msgid "Be the first"
 msgstr "Izan zaitez lehena"
 
 #: fedi/templates/fedi/feed.html
-#, fuzzy
-#| msgid "Nothing has been done yet."
 msgid "Nothing has been posted yet."
-msgstr "Oraindik ez da ezer egin."
+msgstr "Oraindik ez da ezer publikatu."
 
 #: fedi/templates/fedi/feed.html
 msgid "The accounts you follow have not posted anything."
@@ -1457,10 +1437,8 @@ msgid "See who is here"
 msgstr "Ikusi nor dagoen hemen"
 
 #: fedi/templates/fedi/feed.html
-#, fuzzy
-#| msgid "The accounts you follow have not posted anything."
 msgid "The accounts you follow have not posted about movies or series."
-msgstr "Jarraitzen dituzun kontuek ez dute ezer argitaratu."
+msgstr "Jarraitzen dituzun kontuek ez dute ezer argitaratu film edo serieei buruz."
 
 #: fedi/templates/fedi/follow_list.html
 #, python-format
@@ -1912,7 +1890,7 @@ msgstr ""
 
 #: imports/services.py
 msgid "MovieBuff cannot import from that source."
-msgstr ""
+msgstr "MovieBuff-ek ezin du iturburu horretatik inportatu."
 
 #: imports/services.py
 #, python-format
@@ -1927,8 +1905,8 @@ msgstr "Esportazio horrek ez du inportatzeko edukirik."
 #, python-format
 msgid "Only the latest title was read."
 msgid_plural "Only the latest %(count)s titles were read."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Azken titulua baino ez zen irakurri."
+msgstr[1] "Azken %(count)s tituluak baino ez ziren irakurri."
 
 #: imports/services.py
 msgid "Another title in this import was matched to this same movie."
