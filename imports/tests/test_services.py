@@ -8,6 +8,7 @@ import zipfile
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
@@ -562,6 +563,54 @@ class LastDecisionTests(TestCase):
 
         self.assertEqual((rows["Heat"].state, rows["Heat"].note), (ImportItem.MATCHED, ""))
         self.assertEqual(rows["Parasite"].note, "You left this one out in your last import.")
+
+
+class RecheckTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.film = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Heat")
+
+    def job(self, source, **rows):
+        job = ImportJob.objects.create(
+            user=self.user,
+            source=source,
+            state=ImportJob.REVIEW,
+            total=len(rows),
+            scanned=len(rows),
+        )
+        for ref, fields in rows.items():
+            fields = {"state": ImportItem.DOUBTFUL, "kind": TV, "show": self.show, **fields}
+            ImportItem.objects.create(job=job, source_ref=ref, title="Heat", year=1995, **fields)
+        return job
+
+    def test_a_recheck_ticks_what_the_lookup_finds_now_and_spares_the_members_choices(self):
+        doubtful = {"note": "Your export named this a movie, and this is a series of that name."}
+        job = self.job(
+            "letterboxd",
+            asked=doubtful,
+            ticked={**doubtful, "selected": True},
+            picked={**doubtful, "picked": True},
+        )
+        other = self.job("trakt", asked=doubtful)
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: Match(movie=self.film, certain=entry.is_movie)
+
+        with patch("imports.services.Matcher", return_value=matcher):
+            call_command("recheck_open_imports", stdout=io.StringIO())
+
+        rows = {item.source_ref: item for item in job.items.all()}
+        asked = rows["asked"]
+        self.assertEqual(
+            (asked.state, asked.kind, asked.movie, asked.show), ("matched", MOVIE, self.film, None)
+        )
+        self.assertTrue(asked.selected)
+        for ref in ("ticked", "picked"):
+            self.assertEqual((rows[ref].state, rows[ref].show), (ImportItem.DOUBTFUL, self.show))
+        job.refresh_from_db()
+        self.assertEqual((job.state, job.scanned), (ImportJob.REVIEW, 3))
+        self.assertEqual(other.items.get().state, ImportItem.DOUBTFUL)
 
 
 class OpenImportTests(TestCase):

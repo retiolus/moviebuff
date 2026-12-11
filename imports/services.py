@@ -253,6 +253,36 @@ def scan(job, *, matcher=None, limit=None) -> int:
     return left
 
 
+@transaction.atomic
+def rescan_doubtful(job) -> int:
+    """Send a Letterboxd import's doubtful rows back to the lookup, sparing the member's choices.
+
+    Returns how many went back; a row the lookup made a series is a movie again, as in the file.
+    """
+    if job.source != "letterboxd":
+        raise ValueError(f"only a Letterboxd import is looked up again, not {job.source}")
+    job = ImportJob.objects.select_for_update().filter(pk=job.pk, state=ImportJob.REVIEW).first()
+    if job is None:
+        return 0
+    count = job.items.filter(
+        state=ImportItem.DOUBTFUL, picked=False, selected=False, held=""
+    ).update(
+        state=ImportItem.UNMATCHED,
+        kind=MOVIE,
+        movie=None,
+        show=None,
+        season=None,
+        episode_offset=0,
+        note="",
+        updated_at=timezone.now(),
+    )
+    if count:
+        job.state = ImportJob.SCANNING
+        job.scanned = max(job.total - count, 0)
+        job.save(update_fields=["state", "scanned", "updated_at"])
+    return count
+
+
 def _untick_movies_matched_twice(job):
     """Leave unticked the titles that landed on a movie another title landed on: one is wrong."""
     said = str(_("Another title in this import was matched to this same movie."))

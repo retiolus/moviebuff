@@ -15,6 +15,7 @@
 - An imported movie that is a series of the same title and year arrives ticked.
 - The import button counts what it imports, and the counts at the top lead to their titles.
 - An imported title without a year arrives ticked when it is the only one of its exact name.
+- Letterboxd imports waiting for review are looked up again with these fixes.
 
 ## 0.6.1 — 2026-12-07
 
