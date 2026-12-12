@@ -18,6 +18,10 @@
 - Letterboxd imports waiting for review are looked up again with these fixes.
 - Another account's shelves badge the titles you watched, are watching or want to watch.
 
+### Security
+
+- Django is updated to 5.2.20, with its security fixes.
+
 ## 0.6.1 — 2026-12-07
 
 ### Changed
