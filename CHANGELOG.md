@@ -16,6 +16,7 @@
 - The import button counts what it imports, and the counts at the top lead to their titles.
 - An imported title without a year arrives ticked when it is the only one of its exact name.
 - Letterboxd imports waiting for review are looked up again with these fixes.
+- Another account's shelves badge the titles you watched, are watching or want to watch.
 
 ## 0.6.1 — 2026-12-07
 

@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity
-from movies.models import Movie, Watched
+from movies.models import Movie, Watched, Watchlist
 from tv.models import TvProgress, TvShow
 
 
@@ -49,6 +49,27 @@ class ShelfViewSwitchTests(TestCase):
         body = self.page("tab=watched&view=carousel")
 
         self.assertIn(f'data-item-key="movie-{self.movie.id}"', body)
+
+    def test_another_member_s_shelf_badges_what_the_reader_watched_or_wants(self):
+        wanted, unseen = (Movie.objects.create(title=title) for title in ("Alien", "Up"))
+        for movie in (wanted, unseen):
+            Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
+        reader = get_user_model().objects.create_user(username="bob", password="pwd")
+        Watched.objects.create(user=reader, movie=self.movie, watched_date=timezone.now())
+        Watchlist.objects.create(user=reader, movie=wanted)
+        self.client.force_login(reader)
+
+        body = self.page("tab=watched")
+
+        for movie, badge in ((self.movie, "state-watched"), (wanted, "state-watchlist")):
+            card = body.split(f'data-item-key="movie-{movie.id}"', 1)[1].split("data-item-key")[0]
+            self.assertIn(f"state-badge {badge}", card)
+        self.assertEqual(body.count('class="state-badge '), 2)
+
+    def test_the_owner_s_own_shelf_wears_no_badge(self):
+        self.client.force_login(self.user)
+
+        self.assertNotIn("state-badge state-watched", self.page("tab=watched"))
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")

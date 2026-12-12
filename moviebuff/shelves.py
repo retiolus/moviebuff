@@ -18,11 +18,12 @@ from moviebuff.viewing_dates import recency, watched_day
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
-from tv.models import TvWatch
+from tv.models import TvShow, TvWatch
 from tv.selectors import (
     episode_totals,
     latest_watch_days,
     member_ratings,
+    shows_shelved,
     watched_shows,
     watching_shows,
     watchlist_shows,
@@ -370,6 +371,7 @@ def movie_card(movie, when, *, rating=None):
     """
     return {
         "kind": MOVIE,
+        "id": movie.id,
         "key": card_key(MOVIE, movie.id),
         "href": reverse("movie_details", args=[movie.id]),
         "poster_url": movie.poster_url_card,
@@ -390,6 +392,7 @@ def show_card(show, when, *, rating=None, minutes=None):
     """Describe a series as a poster on the shared grid, dated ``when``."""
     return {
         "kind": SERIES,
+        "id": show.id,
         "key": card_key(SERIES, show.id),
         "href": show.get_absolute_url(),
         "poster_url": show.poster_url_card,
@@ -537,34 +540,47 @@ def watchlist_cards(user, visible: tuple[str, ...] | None = None):
     return _newest_first(cards)
 
 
-def shelves_on(user, cards) -> dict[tuple[str, int], set[str]]:
-    """Say which of a member's shelves each catalogue hit sits on, keyed ``(kind, tmdb_id)``.
+def shelves_on(user, cards, *, by="tmdb_id") -> dict[tuple[str, int], set[str]]:
+    """Say which of a member's shelves each card sits on, keyed ``(kind, card[by])``.
 
     A hit this server never held is on none; a film has no middle, so no "watching".
     """
     shelves: dict[tuple[str, int], set[str]] = {}
     if not user.is_authenticated:
         return shelves
-    movie_ids = [card["tmdb_id"] for card in cards if card["kind"] == "movie"]
+    movie_ids = [card[by] for card in cards if card["kind"] == "movie"]
     if movie_ids:
-        for tmdb_id in Watched.objects.filter(user=user, movie__tmdb_id__in=movie_ids).values_list(
-            "movie__tmdb_id", flat=True
-        ):
-            shelves.setdefault(("movie", tmdb_id), set()).add(WATCHED)
-        for tmdb_id in (
+        for movie_id in Watched.objects.filter(
+            user=user, **{f"movie__{by}__in": movie_ids}
+        ).values_list(f"movie__{by}", flat=True):
+            shelves.setdefault(("movie", movie_id), set()).add(WATCHED)
+        for movie_id in (
             Watchlist.objects.live()
-            .filter(user=user, movie__tmdb_id__in=movie_ids)
-            .values_list("movie__tmdb_id", flat=True)
+            .filter(user=user, **{f"movie__{by}__in": movie_ids})
+            .values_list(f"movie__{by}", flat=True)
         ):
-            shelves.setdefault(("movie", tmdb_id), set()).add(WATCHLIST)
-    show_ids = {card["tmdb_id"] for card in cards if card["kind"] == "tv"}
-    if show_ids:
-        for shelf, shows in (
-            (WATCHED, watched_shows(user)),
-            (WATCHING, watching_shows(user)),
-            (WATCHLIST, watchlist_shows(user)),
-        ):
-            for show, _when in shows:
-                if show.tmdb_id in show_ids:
-                    shelves.setdefault(("tv", show.tmdb_id), set()).add(shelf)
+            shelves.setdefault(("movie", movie_id), set()).add(WATCHLIST)
+    show_keys = {card[by] for card in cards if card["kind"] == "tv"}
+    if show_keys:
+        keyed = (
+            {pk: pk for pk in show_keys}
+            if by == "id"
+            else dict(TvShow.objects.filter(**{f"{by}__in": show_keys}).values_list("id", by))
+        )
+        held = shows_shelved(user, list(keyed))
+        for shelf, show_ids in zip((WATCHED, WATCHING, WATCHLIST), held, strict=True):
+            for show_id in show_ids:
+                shelves.setdefault(("tv", keyed[show_id]), set()).add(shelf)
     return shelves
+
+
+def reader_badge(shelves) -> str:
+    """The one badge a card wears for its reader, the furthest of their shelves holding it."""
+    return next((shelf for shelf in (WATCHED, WATCHING, WATCHLIST) if shelf in shelves), "")
+
+
+def badge_for_reader(reader, cards) -> None:
+    """Badge each card of a shelf grid with what ``reader`` made of its title."""
+    on = shelves_on(reader, cards, by="id")
+    for card in cards:
+        card["shelf"] = reader_badge(on.get((card["kind"], card["id"]), set()))

@@ -925,42 +925,57 @@ def watched_episode_counts(user, show):
     return {row["episode__season"]: row["n"] for row in rows}
 
 
-def progressed_shows(user, states, visible: tuple[str, ...] | None = None):
-    """Map each show a member stands somewhere on to when that standing last moved.
+def progressed_shows(user, states, visible: tuple[str, ...] | None = None, *, among=None):
+    """Map each show a member stands somewhere on, among ``among`` if given, to when it last moved.
 
     The standing may sit on a season: reading only the show's own row would miss most of them.
     """
-    rows = (
+    rows = _among(
         narrowed(TvProgress.objects.live(), visible)
         .filter(user=user, state__in=states)
-        .annotate(owner=Coalesce("show_id", "season__show_id"))
-        .values("owner")
-        .annotate(latest=Max("updated_at"))
-    )
+        .annotate(owner=Coalesce("show_id", "season__show_id")),
+        among,
+    ).values("owner")
+    rows = rows.annotate(latest=Max("updated_at"))
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def watchlisted_shows(user, visible: tuple[str, ...] | None = None):
+def watchlisted_shows(user, visible: tuple[str, ...] | None = None, *, among=None):
     """Map each show a member means to watch to when they said so; a season counts for its show."""
-    rows = (
+    rows = _among(
         narrowed(TvWatchlist.objects.live(), visible)
         .filter(user=user)
-        .annotate(owner=Coalesce("show_id", "season__show_id"))
-        .values("owner")
-        .annotate(latest=Max("added_date"))
-    )
+        .annotate(owner=Coalesce("show_id", "season__show_id")),
+        among,
+    ).values("owner")
+    rows = rows.annotate(latest=Max("added_date"))
     return {row["owner"]: row["latest"] for row in rows}
 
 
-def _given_up_on(user, visible=None):
+def _among(rows, among):
+    return rows if among is None else rows.filter(owner__in=among)
+
+
+def _given_up_on(user, visible=None, *, among=None):
     """The shows a member's own decision keeps off both shelves of seen things.
 
     Giving up is said about the series and outranks a season finished.
     """
-    return set(
-        narrowed(TvProgress.objects.live(), visible)
-        .filter(user=user, show__isnull=False, state=TvProgress.DROPPED)
-        .values_list("show_id", flat=True)
+    rows = narrowed(TvProgress.objects.live(), visible).filter(
+        user=user, show__isnull=False, state=TvProgress.DROPPED
+    )
+    if among is not None:
+        rows = rows.filter(show_id__in=among)
+    return set(rows.values_list("show_id", flat=True))
+
+
+def shows_shelved(user, show_ids) -> tuple[set[int], set[int], set[int]]:
+    """Of ``show_ids``, the series a member has watched, is watching and means to watch."""
+    given_up = _given_up_on(user, among=show_ids)
+    return (
+        set(progressed_shows(user, WATCHED_SHELF_STATES, among=show_ids)) - given_up,
+        set(progressed_shows(user, WATCHING_SHELF_STATES, among=show_ids)) - given_up,
+        set(watchlisted_shows(user, among=show_ids)),
     )
 
 

@@ -98,6 +98,7 @@ from moviebuff.sensitive_titles import (
 from moviebuff.shelves import (
     POSTERS,
     POSTERS_PER_PAGE,
+    badge_for_reader,
     read_shelf,
     shelf_view,
 )
@@ -653,6 +654,7 @@ def remote_profile(request, actor_host, username):
         )
         shown, shelf = read_shelf(request, tab, held)
         page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
+        badge_for_reader(request.user, page_obj.object_list)
         return _peer_tab_page(
             request,
             remote_actor,

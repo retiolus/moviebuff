@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from moviebuff.tests.tmdb_answers import by_endpoint
 from movies.models import Movie, Watched, Watchlist
-from tv.models import TvShow, TvWatchlist
+from tv.models import TvProgress, TvSeason, TvShow, TvWatchlist
 
 RESULTS = [
     {"media_type": "movie", "id": 550, "title": "Fight Club"},
@@ -72,6 +72,16 @@ class SearchShelvesTests(TestCase):
         shelves, _ = self.shelves(self.user)
 
         self.assertEqual(shelves[1396], {"watchlist"})
+
+    def test_a_series_stands_where_its_seasons_do_until_given_up(self):
+        season = TvSeason.objects.create(show=self.series, season_number=1)
+        TvProgress.objects.create(user=self.user, season=season, state=TvProgress.WATCHING)
+
+        self.assertEqual(self.shelves(self.user)[0][1396], {"watching"})
+
+        TvProgress.objects.create(user=self.user, show=self.series, state=TvProgress.DROPPED)
+
+        self.assertEqual(self.shelves()[0][1396], set())
 
     def test_somebody_else_s_shelves_are_not_the_reader_s(self):
         Watched.objects.create(user=self.other, movie=self.fight_club, watched_date=timezone.now())

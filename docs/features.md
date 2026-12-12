@@ -67,7 +67,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 
 - **A page for everyone credited**: portrait, biography, birth and death, and what they are known for.
 - **Their filmography**, sorted and filtered like a shelf, by role, decade, genre, films or series.
-- Each title shows whether you have watched it, and the character they played.
+- Each title shows whether you have watched it, are watching it or want to, and the character they played.
 - Without an account, a person's page shows the titles this server holds, or the whole filmography if a member opened it that day in the same language.
 
 ## Up next
@@ -84,6 +84,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - A series and one of its seasons are never both on your watchlist: seasons listed light the series' Watchlist button with their names, and a click takes them all off; a series listed lights its seasons' buttons "Whole series", leading to the series.
 - Watching a title, or a series' first episode, takes it off your watchlist; one re-added after a viewing waits for the next. Imports never do. Settings turns it off.
 - Sort them and filter by decade, genre, films or series — on your shelves, anyone else's, and accounts on other servers. Watched also filters by the year a title was seen in, and by grade in half-star steps — a grade between two steps, the mean of a series graded season by season, falls on the nearer one.
+- On anyone else's shelves, here or on another server, each title you watched, are watching or want to watch wears its badge.
 - **Compare watchlists** on anyone else's Watchlist, here or on another server: what you both want first, then only theirs and only yours.
 - On a phone, shelf and calendar controls fold behind one button naming what is active.
 - **A calendar** of upcoming episodes and of films still to come on your shelves, as an agenda or a month.

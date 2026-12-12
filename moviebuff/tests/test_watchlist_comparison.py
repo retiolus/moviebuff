@@ -215,7 +215,7 @@ class MemberWatchlistComparisonTests(TestCase):
 
 
 # Independent of either watchlist's size; the reader's own cards are drawn only for "yours".
-QUERIES_FOR_A_COMPARED_WATCHLIST = {"": 38, "&compare=yours": 43}
+QUERIES_FOR_A_COMPARED_WATCHLIST = {"": 44, "&compare=yours": 45}
 
 
 @override_settings(

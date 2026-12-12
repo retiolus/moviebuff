@@ -16,9 +16,8 @@ from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogue_language import translations_from
 from moviebuff.sensitive import Category
 from moviebuff.shelves import (
-    WATCHED,
-    WATCHING,
     decade_of,
+    reader_badge,
     shelves_on,
     what_the_reader_made_of,
 )
@@ -286,7 +285,7 @@ def seen_by(reader, cards) -> dict:
     for card in cards:
         title = (card["kind"], card["tmdb_id"])
         shelves = on.get(title, set())
-        card["shelf"] = WATCHED if WATCHED in shelves else WATCHING if WATCHING in shelves else ""
+        card["shelf"] = reader_badge(shelves)
         held = (card["kind"], local.get(title))
         card["held"] = title in local
         card["seen"] = seen.get(held)

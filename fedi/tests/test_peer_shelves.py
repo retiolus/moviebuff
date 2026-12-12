@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -9,7 +10,7 @@ from django.utils import timezone
 from fedi.models import FediRemoteActivity, FediRemoteActor
 from fedi.shelves import peer_shelves
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
-from movies.models import Movie
+from movies.models import Movie, Watched
 from tv.models import TvShow
 
 ACTOR_ID = "https://peer.example/actors/bob"
@@ -304,6 +305,13 @@ class PeerShelfViewTests(TestCase):
         body = self.page("tab=watched")
 
         self.assertIn(f'data-item-key="movie-{self.movie.id}"', body)
+
+    def test_a_peer_s_shelf_badges_what_the_reader_watched(self):
+        reader = get_user_model().objects.create_user(username="alice", password="pwd")
+        Watched.objects.create(user=reader, movie=self.movie, watched_date=timezone.now())
+        self.client.force_login(reader)
+
+        self.assertIn("state-badge state-watched", self.page("tab=watched"))
 
     def test_a_peer_s_shelf_can_be_read_as_the_entries_behind_it(self):
         body = self.page("tab=watched&view=activity")

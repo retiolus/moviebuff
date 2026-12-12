@@ -84,6 +84,7 @@ from moviebuff.shelves import (
     WATCHED,
     WATCHING,
     WATCHLIST,
+    badge_for_reader,
     read_shelf,
     shelf_view,
     watched_cards,
@@ -397,6 +398,8 @@ def user_profile(request, username):
             held, comparison = compared(request, held)
         cards, shelf = read_shelf(request, tab, held)
         page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
+        if not is_owner:
+            badge_for_reader(request.user, page_obj.object_list)
         if is_owner and not shelf["holds"]:
             starter_tiles = _starter_tiles(user)
     elif tab == "calendar":
