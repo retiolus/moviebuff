@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 — 2026-12-12
 
 ### Changed
 
@@ -21,6 +21,23 @@
 ### Security
 
 - Django is updated to 5.2.20, with its security fixes.
+
+### Upgrading
+
+From 0.6.1, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.6.2
+venv/bin/pip install -r requirements.txt
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+venv/bin/python manage.py recheck_open_imports
+```
 
 ## 0.6.1 — 2026-12-07
 
