@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The home page stays up when a link to the server is shared widely on the Fediverse.
+
 ## 0.6.2 — 2026-12-12
 
 ### Changed
