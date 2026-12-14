@@ -6,6 +6,7 @@
 
 - The home page stays up when a link to the server is shared widely on the Fediverse.
 - Profiles holding thousands of titles open faster.
+- On Mastodon and other apps, a post's sentence, review and hashtags are evenly spaced.
 
 ## 0.6.2 — 2026-12-12
 

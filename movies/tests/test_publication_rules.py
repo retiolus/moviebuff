@@ -102,7 +102,7 @@ class SentOrPublishedTests(TestCase):
         rewatch = self.log(day=timezone.now())
 
         self.assertTrue(
-            rewatch.activity.payload["object"]["content"].startswith("Rewatched "),
+            rewatch.activity.payload["object"]["content"].startswith("<p>Rewatched "),
             rewatch.activity.payload["object"]["content"],
         )
 
@@ -112,7 +112,7 @@ class SentOrPublishedTests(TestCase):
         self.log(day=timezone.now())
 
         first.refresh_from_db()
-        self.assertTrue(first.activity.payload["object"]["content"].startswith("Watched "))
+        self.assertTrue(first.activity.payload["object"]["content"].startswith("<p>Watched "))
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -477,7 +477,7 @@ class WatchedAgainTests(TestCase):
         self.assertNotEqual(rewatch.pk, first.pk)
         self.assertIsNone(rewatch.rating)
         self.assertFalse(rewatch.activity.backfilled)
-        self.assertTrue(rewatch.activity.payload["object"]["content"].startswith("Rewatched "))
+        self.assertTrue(rewatch.activity.payload["object"]["content"].startswith("<p>Rewatched "))
         first.refresh_from_db()
         self.assertEqual(first.rating, 4.0)
 
@@ -548,7 +548,7 @@ class WatchedAgainTests(TestCase):
         self.assertNotEqual(rewatch.pk, undated.pk)
         self.assertEqual(timezone.localdate(rewatch.watched_date), timezone.localdate())
         self.assertIsNone(rewatch.rating)
-        self.assertTrue(rewatch.activity.payload["object"]["content"].startswith("Rewatched "))
+        self.assertTrue(rewatch.activity.payload["object"]["content"].startswith("<p>Rewatched "))
         undated.refresh_from_db()
         self.assertEqual((undated.watched_date, undated.rating), (None, 4.0))
         self.assertTrue(undated.activity.backfilled)

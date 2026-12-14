@@ -75,10 +75,11 @@ _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
 # A month- or year-dated viewing still carries a day in ``startTime`` and says how rough it is
 # in its sentence alone: "… in March 2015." See :func:`moviebuff.viewing_dates.on_the_wire`.
 _ROUGH_DATE = re.compile(rf"</a> in (?:({'|'.join(calendar.month_name[1:])}) )?\d{{4}}\.")
+_LINE_END = re.compile(r"<br\s*/?>|</p>")
 
 
 def _first_line(content) -> str:
-    return content.split("<br>", 1)[0] if isinstance(content, str) else ""
+    return _LINE_END.split(content, 1)[0] if isinstance(content, str) else ""
 
 
 def _says(sanitized_html: str, text: str) -> bool:

@@ -36,11 +36,12 @@ class NoteActionTests(SimpleTestCase):
         self.assertEqual(note_action({"content": "Added <a>X</a> to watchlist"}), WATCHLIST)
 
     def test_a_review_does_not_get_to_reclassify_the_note(self):
-        obj = {
-            "content": "Watched <a>X</a> on 2020-01-01.<br>"
-            "<p>Straight off my watchlist, at last.</p>"
-        }
-        self.assertEqual(note_action(obj), WATCHED)
+        for content in (
+            "Watched <a>X</a> on 2020-01-01.<br><p>Straight off my watchlist, at last.</p>",
+            "<p>Watched <a>X</a>.</p><p>Straight off my watchlist, at last.</p>",
+        ):
+            with self.subTest(content=content):
+                self.assertEqual(note_action({"content": content}), WATCHED)
 
     def test_a_note_about_nothing_we_understand_stays_a_note(self):
         self.assertEqual(note_action({"content": "hello from bob"}), NOTE)

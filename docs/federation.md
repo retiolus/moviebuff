@@ -7,7 +7,8 @@ what it sends, what it accepts, and how two servers agree on a title.
 
 An **entry** (a viewing, a grade, a review, a watchlist entry, a series' standing) travels as a
 `Create` of a `Note` (`Update` once edited). `content` is a readable sentence, so any Fediverse
-server (Mastodon, Pixelfed, Misskey, Bookwyrm…) shows it as a post. Catalogue servers read the rest:
+server (Mastodon, Pixelfed, Misskey, Bookwyrm…) shows it as a post: one paragraph for the sentence
+and its grade, the review's own paragraphs, one for the hashtags. Catalogue servers read the rest:
 the title in `tag` and the entry in `relatedWith`, in NeoDB's vocabulary (`Status`, `Rating`,
 `Comment`, `Shelf`). MovieBuff adds no activity type. Its own terms live in
 `https://moviebuff.social/ns#` and are declared in every `@context`, with Mastodon's `sensitive` and
@@ -60,7 +61,7 @@ activity's) are trimmed:
     "type": "Note",
     "attributedTo": "https://mb.example/users/alice",
     "url": "https://mb.example/notes/<uuid>",
-    "content": "Watched <a href=\"https://mb.example/movies/details/123/\">Stalker (1979)</a> on 2026-08-10.<br>Rated 4.5/5 ⭐️⭐️⭐️⭐️½<br><p>Still the slowest hour…</p><br>#Movie #Watched #Rated",
+    "content": "<p>Watched <a href=\"https://mb.example/movies/details/123/\">Stalker (1979)</a> on 2026-08-10.<br>Rated 4.5/5 ⭐️⭐️⭐️⭐️½</p><p>Still the slowest hour…</p><p>#Movie #Watched #Rated</p>",
     "published": "2026-08-11T09:15:00+02:00",
     "startTime": "2026-08-10T21:30:00+02:00",
     "movie": { "tmdb_id": 1398, "imdb_id": "tt0079944" },

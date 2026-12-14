@@ -82,7 +82,7 @@ class TvEntryFederationTests(TestCase):
 
         note = self.object_of(self.activities().get())
         self.assertEqual(note["contentMap"], {"fr": note["content"]})
-        self.assertTrue(note["content"].startswith("Vu <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Vu <a"), note["content"])
         self.assertEqual(note["summary"], "Spoiler : Breaking Bad")
 
     def test_naming_the_language_of_words_already_out_publishes_it(self):
@@ -91,14 +91,14 @@ class TvEntryFederationTests(TestCase):
 
         activity = self.activities().get()
         self.assertEqual(activity.type, "Update")
-        self.assertEqual(self.object_of(activity)["contentMap"]["fr"][:3], "Vu ")
+        self.assertEqual(self.object_of(activity)["contentMap"]["fr"][:6], "<p>Vu ")
 
     def test_a_viewing_without_words_says_no_language(self):
         set_watched(self.user, self.show, language="fr")
 
         note = self.object_of(self.activities().get())
         self.assertNotIn("contentMap", note)
-        self.assertTrue(note["content"].startswith("Watched <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Watched <a"), note["content"])
 
     def test_marking_a_show_watched_emits_one_public_note(self):
         set_watched(self.user, self.show)
@@ -383,7 +383,7 @@ class TvEntryFederationTests(TestCase):
                 note = self.object_of(self.activities().get())
                 self.assertEqual(note["watchState"], "complete")
                 self.assertNotIn("watched", note["tv"])
-                self.assertTrue(note["content"].startswith("Watched <a"))
+                self.assertTrue(note["content"].startswith("<p>Watched <a"))
 
     def test_episodes_already_ticked_in_an_evening_are_named_too(self):
         TvEpisode.objects.create(season=self.season, episode_number=3)
@@ -425,7 +425,7 @@ class TvEntryFederationTests(TestCase):
 
         self.assertEqual(self.activities().count(), before + 1)
         viewing, note = self.posted_as("season", self.season)
-        self.assertTrue(note["content"].startswith("Rated <a"))
+        self.assertTrue(note["content"].startswith("<p>Rated <a"))
         self.assertIn("3.5/5", note["content"].split("<br>")[0])
         self.assertNotIn("#Watched", note["content"])
         self.assertEqual(note["tv"]["post"], "rating")
@@ -442,7 +442,7 @@ class TvEntryFederationTests(TestCase):
         set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2], review="Superb.")
 
         viewing, note = self.posted_as("show", self.show)
-        self.assertTrue(note["content"].startswith("Reviewed <a"))
+        self.assertTrue(note["content"].startswith("<p>Reviewed <a"))
         self.assertEqual(note["tv"]["post"], "review")
         self.assertEqual(self.pieces(viewing.activity), ["Status", "Comment"])
         self.assertEqual(build_card(note)["afterwards"], "review")
@@ -472,7 +472,7 @@ class TvEntryFederationTests(TestCase):
         )
 
         _viewing, note = self.posted_as("show", self.show)
-        self.assertTrue(note["content"].startswith("Critiqué <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Critiqué <a"), note["content"])
 
     def test_a_rating_moved_to_another_day_stays_a_rating(self):
         self.finish_in_an_evening()
@@ -515,7 +515,7 @@ class TvEntryFederationTests(TestCase):
 
                 viewing, note = self.posted_as("season", self.season)
                 self.assertNotIn("post", note["tv"])
-                self.assertTrue(note["content"].startswith("Watched"))
+                self.assertTrue(note["content"].startswith("<p>Watched"))
 
     def test_one_tap_after_an_episode_alone_still_tells_the_season_finished(self):
         # The evening of one episode says "complete" about that episode, never
@@ -622,7 +622,7 @@ class TvEntryFederationTests(TestCase):
                 viewing, note = self.posted_as("season", self.season)
                 self.assertNotIn("post", note["tv"])
                 self.assertEqual(self.pieces(viewing.activity), ["Status", "Rating"])
-                self.assertTrue(note["content"].startswith("Watched"))
+                self.assertTrue(note["content"].startswith("<p>Watched"))
 
     def test_ticking_more_of_a_season_rewrites_the_episodes_its_note_names(self):
         TvEpisode.objects.create(season=self.season, episode_number=3)
