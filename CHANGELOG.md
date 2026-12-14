@@ -7,6 +7,17 @@
 - The home page stays up when a link to the server is shared widely on the Fediverse.
 - Profiles holding thousands of titles open faster.
 - On Mastodon and other apps, a post's sentence, review and hashtags are evenly spaced.
+- Relays and bridges delivering in waves are turned away far less often.
+
+### Upgrading
+
+As `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sed -i 's/^FEDI_INBOX_RATELIMIT=30$/FEDI_INBOX_RATELIMIT=600/' .env
+sudo systemctl try-restart moviebuff.service
+```
 
 ## 0.6.2 — 2026-12-12
 

@@ -2276,6 +2276,10 @@ def _inbox_refusal(request):
         signed = held_key_verdict(request)
     except HttpSignatureError:
         return HttpResponse(status=401)
+    if signed is None and not within_budget(
+        "fedi:inbox:new-key", ip, settings.FEDI_INBOX_NEW_KEY_RATELIMIT
+    ):
+        return HttpResponse(status=429)
     if signed is False:
         # The sender may have a new key: read it again for their next try, as Mastodon does at once.
         relearn_key_soon(key_id)

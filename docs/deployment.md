@@ -118,6 +118,9 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   every visitor shares one rate limit.
 - Don't add a `Content-Security-Policy`: MovieBuff sends its own, and a second one breaks the pages.
 - Allow uploads of 34 MB (`client_max_body_size`) for imports: a Tautulli history may weigh 32.
+- If you limit the inboxes (`/inbox`, `/users/<name>/inbox`) by address, let a relay's waves in:
+  about 5 requests a second with a burst of 300 (`limit_req ... burst=300 nodelay`). A worker of
+  two processes takes about two minutes over such a wave, imports and deliveries waiting behind.
 - Compress stylesheets and scripts (`gzip_types`), and let browsers keep the hashed files under
   `/static/` for good: their names change with their content.
 - Let `/robots.txt` through to the application, which keeps AI crawlers off the site and
