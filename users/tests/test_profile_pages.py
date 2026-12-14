@@ -603,6 +603,38 @@ class UserActivityTabTests(TestCase):
         self.assertContains(resp, "hello content")
         self.assertEqual(resp["X-Robots-Tag"], "noindex")
 
+    def test_the_activity_count_is_what_a_visitor_can_read_on_the_tab(self):
+        def stored(kind, obj, **fields):
+            payload = {"id": f"https://example.com/activity/{uuid.uuid4()}", "type": kind}
+            FediActivity.objects.create(
+                actor=self.actor, ap_id=payload["id"], type=kind, payload={**payload, "object": obj}
+            )
+            FediActivity.objects.filter(ap_id=payload["id"]).update(**fields)
+
+        edited = {"id": self.note_id, "type": "Note", "content": "hello again"}
+        stored("Update", edited)
+        stored(
+            "Create",
+            {
+                "id": "https://example.com/notes/answer",
+                "type": "Note",
+                "inReplyTo": "https://remote.example/notes/1",
+            },
+        )
+        stored(
+            "Create",
+            {"id": "https://example.com/notes/close", "type": "Note"},
+            visibility="followers",
+        )
+        stored("Update", {"id": self.actor.actor_id, "type": "Person"})
+
+        listed = self.client.get(self.url + "?tab=activity").context["page_obj"].object_list
+        # Counted apart only while another tab is open.
+        counted = self.client.get(self.url + "?tab=watched").context["counts"]["activity"]
+
+        self.assertEqual(len(listed), 1)
+        self.assertEqual(counted, 1)
+
     def test_activity_tab_shows_delete_for_owner(self):
         self.client.force_login(self.user)
         resp = self.client.get(self.url + "?tab=activity")
