@@ -58,13 +58,14 @@ def local_note_activity(note_id: str | None) -> FediActivity | None:
 
     Only the two types that carry one: a ``Delete`` names its target as a Tombstone too.
     """
+    note_id = normalize_ap_id(note_id or "")
     if not note_id:
         return None
     return (
         FediActivity.objects.filter(
             deleted_at__isnull=True,
             type__in=("Create", "Update"),
-            payload__object__id=normalize_ap_id(note_id),
+            object_id=note_id,
         )
         .order_by("-created_at")
         .first()

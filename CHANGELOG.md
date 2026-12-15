@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The server stays responsive when a post is boosted widely across the Fediverse.
+
 ## 0.6.3 — 2026-12-15
 
 ### Changed

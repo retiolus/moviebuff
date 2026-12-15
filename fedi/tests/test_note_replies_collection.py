@@ -1,7 +1,9 @@
 """A note has to say where the conversation under it lives."""
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediLike, FediReaction, FediReply, FediShare
@@ -64,8 +66,11 @@ class NoteRepliesCollectionTests(TestCase):
         self.answer(f"{CAROL}/notes/1")
         self.answer(f"{CAROL}/notes/2")
 
-        data = self.get(f"/notes/{NOTE_UUID}/replies").json()
+        with CaptureQueriesContext(connection) as queries:
+            data = self.get(f"/notes/{NOTE_UUID}/replies").json()
 
+        # A swarm of peers reads this: the note is found by its indexed address, never a scan.
+        self.assertFalse([q for q in queries if '"payload" #>' in q["sql"]])
         self.assertEqual(data["type"], "Collection")
         self.assertEqual(data["id"], absolute_url(f"/notes/{NOTE_UUID}/replies"))
         self.assertEqual(data["totalItems"], 2)
