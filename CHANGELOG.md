@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.3 — 2026-12-15
 
 ### Changed
 
@@ -13,23 +13,24 @@
 - On Mastodon and other apps, a post's sentence, review and hashtags are evenly spaced.
 - Relays and bridges delivering in waves are turned away far less often.
 - A post's replies, likes and shares are cached like the post itself.
-- A series Letterboxd lists as a movie is matched to the series of its year, not a later movie.
+- A series Letterboxd lists as a movie is matched to the series of its year.
 
 ### Upgrading
 
-As `moviebuff`:
+From 0.6.2, as `moviebuff`:
 
 ```bash
 cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.6.3
 sed -i 's/^FEDI_INBOX_RATELIMIT=30$/FEDI_INBOX_RATELIMIT=600/' .env
-sudo systemctl try-restart moviebuff.service
-```
-
-Let the nginx site cache a post's replies, likes and shares, as `deploy/nginx/moviebuff.conf` does:
-
-```bash
-sudo sed -i 's|"~^/notes/\[0-9a-f-\]+\$"|"~^/notes/[0-9a-f-]+(?:/(?:replies\|likes\|shares))?$"|' /etc/nginx/sites-available/moviebuff*
-sudo grep -q 'replies|likes|shares' /etc/nginx/sites-available/moviebuff* && sudo nginx -t && sudo systemctl reload nginx
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+venv/bin/python manage.py recheck_open_imports
+sudo grep -rlF '"~^/notes/[0-9a-f-]+$"' /etc/nginx | xargs -r sudo sed -i 's|"~^/notes/\[0-9a-f-\]+\$"|"~^/notes/[0-9a-f-]+(?:/(?:replies\|likes\|shares))?$"|'
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 ## 0.6.2 — 2026-12-12
