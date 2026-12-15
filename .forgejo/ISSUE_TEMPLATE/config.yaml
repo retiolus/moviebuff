@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Self-hosting guide
+    url: https://codeberg.org/retiolus/moviebuff/src/branch/main/docs/deployment.md
+    about: Install and run your own MovieBuff server.
