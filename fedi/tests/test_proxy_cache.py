@@ -41,6 +41,12 @@ def shipped_accept_rule() -> re.Pattern:
     return re.compile(pattern.replace('\\"', '"'), re.IGNORECASE)
 
 
+def shipped_object_rules() -> list[re.Pattern]:
+    """Return the path regexes the shipped site keeps ActivityStreams answers for."""
+    block = re.search(r"map \$uri \$moviebuff_ap_object \{(.*?)\n\}", SITE.read_text(), re.S)
+    return [re.compile(p) for p in re.findall(r'"~(\^.*?)"\s+1;', block.group(1))]
+
+
 class ShippedSiteTests(SimpleTestCase):
     def test_the_site_reads_accept_as_the_application_does(self):
         rule, factory = shipped_accept_rule(), RequestFactory()
@@ -49,3 +55,12 @@ class ShippedSiteTests(SimpleTestCase):
             with self.subTest(accept=accept):
                 asked = factory.get("/", HTTP_ACCEPT=accept)
                 self.assertEqual(bool(rule.search(accept)), wants_activitypub(asked))
+
+    def test_the_site_keeps_a_boosted_post_and_its_collections_never_an_outbox(self):
+        rules = shipped_object_rules()
+        note = "/notes/6f1c2a4e-1b2d-4c3e-9f00-0a1b2c3d4e5f"
+        kept = [note, f"{note}/replies", f"{note}/likes", f"{note}/shares", "/users/ann"]
+
+        for path in [*kept, "/users/ann/outbox"]:
+            with self.subTest(path=path):
+                self.assertEqual(any(r.search(path) for r in rules), path in kept)
