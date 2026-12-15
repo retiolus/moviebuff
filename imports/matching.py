@@ -351,16 +351,24 @@ class Matcher:
     def _by_title(self, entry) -> Match:
         """Look the title up in the catalogue the source named, then the other.
 
-        Letterboxd files series as films: the other is asked when inexact, certain only for the
-        one series of that exact title and year.
+        Letterboxd files series as films: the other is asked when inexact or of another year,
+        certain only for the one series of that exact title and year.
         """
         own = self._search(entry, entry.is_movie)
         if own is None:
             return Match(note=_("TMDB could not be reached while looking this up."))
         exact = _exactly_named(entry.title, own.results, entry.is_movie)
-        if exact:
+        if exact and (own.dated or not entry.year or not entry.is_movie):
             return self._take(entry, exact, own, is_movie=entry.is_movie, exact=True)
         crossed = self._search(entry, not entry.is_movie) or _Found([], False)
+        if exact:
+            series = _exactly_named(entry.title, crossed.results, not entry.is_movie)
+            if not (crossed.dated and series):
+                return self._take(entry, exact, own, is_movie=True, exact=True)
+            match = self._take(entry, series, crossed, is_movie=False, exact=True)
+            if any(_in_its_years(entry, film, True, earlier=YEARS_EARLIER) for film in exact):
+                return _doubted_series(match)
+            return match
         exact = [
             result
             for result in _exactly_named(entry.title, crossed.results, not entry.is_movie)
@@ -539,6 +547,12 @@ def _the_series_it_names(entry, results, found, *, exact) -> bool:
     )
 
 
+def _doubted_series(match) -> Match:
+    """Untick a series that stood in for a film still dated within its years."""
+    note = _("Your export named this a movie, and this is a series of that name.")
+    return replace(match, certain=False, note=note)
+
+
 def _far_better_known(entry, results, is_movie) -> list:
     """Narrow exact films to the one far better known than its namesakes."""
     if not is_movie or len(results) < 2:
@@ -594,12 +608,12 @@ def _not_earlier(entry, results, is_movie) -> list:
     return [result for result in results if (_year_of(result) or earliest) >= earliest]
 
 
-def _in_its_years(entry, result, is_movie) -> bool:
-    """Whether a film's year is the source's, or as late as a release after a festival."""
+def _in_its_years(entry, result, is_movie, earlier=0) -> bool:
+    """Whether a film's year is from `earlier` before the source's to a festival's delay after."""
     year = _year_of(result)
     if not (is_movie and entry.year and year):
         return True
-    return entry.year <= year <= entry.year + YEARS_LATER
+    return entry.year - earlier <= year <= entry.year + YEARS_LATER
 
 
 def _near_its_year(entry, result) -> bool:

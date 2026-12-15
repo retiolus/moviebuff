@@ -47,15 +47,22 @@ class ReviewLanguageTests(TestCase):
     def test_the_sentence_follows_a_language_this_server_is_translated_into(self):
         note = self.note(self.log("March 2015", review="Un grand film.", language="fr"))
 
-        self.assertTrue(note["content"].startswith("Vu <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Vu <a"), note["content"])
         self.assertIn("</a> en mars 2015.", note["content"])
         self.assertIn("Noté 4.0/5", note["content"])
+
+    def test_sentence_review_and_hashtags_are_paragraphs_of_their_own(self):
+        note = self.note(self.log(review="A great movie.", language="en"))
+
+        self.assertIn("Rated 4.0/5 ⭐️⭐️⭐️⭐️</p><p>A great movie.</p><p>", note["content"])
+        self.assertTrue(note["content"].endswith("#Rated</a></p>"), note["content"])
+        self.assertNotIn("</p><br>", note["content"])
 
     def test_the_sentence_stays_english_beside_a_language_it_is_not_translated_into(self):
         note = self.note(self.log(review="Una gran película.", language="es"))
 
         self.assertEqual(list(note["contentMap"]), ["es"])
-        self.assertTrue(note["content"].startswith("Watched <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Watched <a"), note["content"])
 
     def test_a_spoiler_warning_is_in_the_reviews_language(self):
         note = self.note(self.log(review="Il était mort.", language="fr", spoiler="on"))
@@ -68,13 +75,13 @@ class ReviewLanguageTests(TestCase):
 
         self.assertEqual(entry.language, "")
         self.assertNotIn("contentMap", note)
-        self.assertTrue(note["content"].startswith("Watched <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Watched <a"), note["content"])
 
     def test_a_review_in_no_language_said_carries_none(self):
         note = self.note(self.log(review="Un grand film.", language=""))
 
         self.assertNotIn("contentMap", note)
-        self.assertTrue(note["content"].startswith("Watched <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Watched <a"), note["content"])
 
     def test_taking_the_words_out_takes_the_language_with_them(self):
         entry = self.log(review="Un grand film.", language="fr")
@@ -103,7 +110,7 @@ class ReviewLanguageTests(TestCase):
         note = self.note(entry)
         self.assertEqual(entry.activity.type, "Update")
         self.assertEqual(note["contentMap"], {"fr": note["content"]})
-        self.assertTrue(note["content"].startswith("Vu <a"), note["content"])
+        self.assertTrue(note["content"].startswith("<p>Vu <a"), note["content"])
 
     def test_a_rough_date_says_how_rough_it_is_in_a_field_of_its_own(self):
         for typed, precision in (("2015", "year"), ("March 2015", "month")):

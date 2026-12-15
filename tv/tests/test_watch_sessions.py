@@ -681,7 +681,7 @@ class GradingAnEpisodeInItsEveningTests(TestCase):
         self.assertEqual(run.ticks.count(), 3)
         self.assertIn("Watched S01E01–E03 of", run.activity.payload["object"]["content"])
         own = watch.activity.payload["object"]
-        self.assertTrue(own["content"].startswith("Reviewed "), own["content"])
+        self.assertTrue(own["content"].startswith("<p>Reviewed "), own["content"])
 
     def test_the_same_episode_is_never_announced_watched_twice(self):
         for episode in self.episodes[:3]:
@@ -691,7 +691,7 @@ class GradingAnEpisodeInItsEveningTests(TestCase):
 
         own = TvWatch.objects.get(user=self.user, episode=self.episodes[1]).activity
         self.assertEqual(own.payload["object"]["tv"]["post"], "rating")
-        self.assertFalse(own.payload["object"]["content"].startswith("Watched"))
+        self.assertFalse(own.payload["object"]["content"].startswith("<p>Watched"))
 
 
 class TicksLandingTogetherTests(TransactionTestCase):

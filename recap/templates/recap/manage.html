@@ -56,10 +56,13 @@
         <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
           <label class="visually-hidden" for="{{ publish.visibility.id_for_label }}">{{ publish.visibility.label }}</label>
           {{ publish.visibility }}
-          <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% translate "Post" %}</button>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% if posted %}{% translate "Update the post" %}{% else %}{% translate "Post" %}{% endif %}</button>
         </div>
+        {% if posted %}
+        <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>{% translate "Another audience deletes your post and writes a new one." %}</p>
+        {% endif %}
         {% if not_public %}
-        <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{% blocktranslate count counter=not_public %}Whoever reads the post will see {{ counter }} entry that isn't public.{% plural %}Whoever reads the post will see {{ counter }} entries that aren't public.{% endblocktranslate %}</p>
+        <p class="small text-body-secondary {% if posted %}mt-1{% else %}mt-3{% endif %} mb-0"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{% blocktranslate count counter=not_public %}Whoever reads the post will see {{ counter }} entry that isn't public.{% plural %}Whoever reads the post will see {{ counter }} entries that aren't public.{% endblocktranslate %}</p>
         {% endif %}
       </div>
     </form>
@@ -80,7 +83,11 @@
     {% endif %}
 
     {% if recap %}
+    {% if posted %}
+    {% translate "Take the link back? It stops working for everyone who has it, and your post is deleted." as revoke_question %}
+    {% else %}
     {% translate "Take the link back? It stops working for everyone who has it." as revoke_question %}
+    {% endif %}
     <form method="post" action="{% url 'recap_revoke' year %}" data-confirm="{{ revoke_question }}">{% csrf_token %}
       <button class="btn btn-link link-danger p-0 small" type="submit"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>{% translate "Take the link back" %}</button>
     </form>

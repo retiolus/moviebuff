@@ -364,16 +364,45 @@ def card_key(kind: str, pk: int) -> str:
     return f"{kind}-{pk}"
 
 
-def movie_card(movie, when, *, rating=None):
+# What :func:`movie_card` reads of a film; anything else would be read again, one film at a time.
+CARD_FIELDS = (
+    "id",
+    "title",
+    "original_title",
+    "original_language",
+    "translations",
+    "release_date",
+    "genres",
+    "tmdb_poster_path",
+    "tmdb_vote_average",
+    "runtime",
+    "sensitive_categories",
+)
+
+
+def with_card_fields(rows, *fields):
+    """Load ``fields`` of each row and only what its film's card reads."""
+    return rows.only(*fields, *(f"movie__{field}" for field in CARD_FIELDS))
+
+
+def addresses(name):
+    """Return a function giving the address ``name`` has for an id, reversed only once."""
+    marker = 2**31 - 1
+    template = reverse(name, args=[marker])
+    return lambda pk: template.replace(str(marker), str(pk), 1)
+
+
+def movie_card(movie, when, *, rating=None, address=None):
     """Describe a film as a poster on the shared grid, dated ``when``.
 
-    Public because a peer's shelf is drawn from the same card.
+    Public because a peer's shelf is drawn from the same card. ``address`` comes from
+    :func:`addresses` when one shelf draws many.
     """
     return {
         "kind": MOVIE,
         "id": movie.id,
         "key": card_key(MOVIE, movie.id),
-        "href": reverse("movie_details", args=[movie.id]),
+        "href": address(movie.id) if address else reverse("movie_details", args=[movie.id]),
         "poster_url": movie.poster_url_card,
         "title": movie.display_title,
         "year": movie.release_date.year if movie.release_date else "",
@@ -477,12 +506,13 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
     Ordered by the day seen, not entered: a film logged today as seen in 2023 belongs among 2023.
     """
     graded = film_grades(user, visible)
+    address = addresses("movie_details")
     cards = [
         {
-            **movie_card(entry.movie, entry.watched_date, rating=entry.grade),
+            **movie_card(entry.movie, entry.watched_date, rating=entry.grade, address=address),
             "grade": graded.get(entry.movie_id),
         }
-        for entry in watched_movies(user, visible)
+        for entry in with_card_fields(watched_movies(user, visible), "watched_date", "movie")
     ]
     shows = watched_shows(user, visible)
     show_ids = [show.id for show, _when in shows]
@@ -524,13 +554,16 @@ def watching_cards(user, visible: tuple[str, ...] | None = None):
 
 def watchlist_cards(user, visible: tuple[str, ...] | None = None):
     """A member's wished-for films and shows as one grid, most recently added first."""
-    rows = (
+    rows = with_card_fields(
         narrowed(Watchlist.objects.live(), visible)
         .filter(user=user)
         .select_related("movie")
-        .order_by("-added_date")
+        .order_by("-added_date"),
+        "added_date",
+        "movie",
     )
-    cards = [movie_card(row.movie, row.added_date) for row in rows]
+    address = addresses("movie_details")
+    cards = [movie_card(row.movie, row.added_date, address=address) for row in rows]
     shows = watchlist_shows(user, visible)
     episodes = episode_totals([show.id for show, _when in shows])
     cards += [

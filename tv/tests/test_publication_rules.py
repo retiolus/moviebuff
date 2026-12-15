@@ -152,7 +152,7 @@ class SeriesPublicationTests(TestCase):
         second = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
         self.assertEqual(second.session_id, self.evening().pk)
         self.assertEqual(second.rating, 4.0)
-        self.assertTrue(second.activity.payload["object"]["content"].startswith("Rated "))
+        self.assertTrue(second.activity.payload["object"]["content"].startswith("<p>Rated "))
 
     def test_an_old_evening_asks_before_one_of_its_episodes_goes(self):
         self.tick(self.episodes[0])
@@ -321,7 +321,7 @@ class SeriesPublicationTests(TestCase):
         self.assertIsNotNone(second.session_id)
         self.assertIn("S01E01–E02", self.evening().activity.payload["object"]["content"])
         own = second.activity.payload["object"]
-        self.assertTrue(own["content"].startswith("Rated "), own["content"])
+        self.assertTrue(own["content"].startswith("<p>Rated "), own["content"])
         self.assertEqual(own["tv"]["post"], "rating")
 
     def test_a_review_on_an_episode_of_an_evening_never_sent_is_sent(self):
@@ -336,7 +336,7 @@ class SeriesPublicationTests(TestCase):
 
         watch.refresh_from_db()
         self.assertFalse(watch.activity.backfilled)
-        self.assertTrue(watch.activity.payload["object"]["content"].startswith("Reviewed "))
+        self.assertTrue(watch.activity.payload["object"]["content"].startswith("<p>Reviewed "))
 
     def test_a_rating_on_an_episode_follows_its_evening_s_sending(self):
         catch_up(
@@ -743,7 +743,7 @@ class SeriesPublicationTests(TestCase):
 
         again = TvWatch.objects.filter(user=self.user, season=self.season).order_by("-pk").first()
         self.assertEqual(TvWatch.objects.filter(user=self.user, season=self.season).count(), 2)
-        self.assertTrue(again.activity.payload["object"]["content"].startswith("Rewatched "))
+        self.assertTrue(again.activity.payload["object"]["content"].startswith("<p>Rewatched "))
         self.assertFalse(again.activity.backfilled)
         self.assertEqual(
             TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), ticks
@@ -811,7 +811,7 @@ class SeriesPublicationTests(TestCase):
                 self.assertNotEqual(rewatch.pk, undated.pk)
                 self.assertIsNone(rewatch.rating)
                 content = rewatch.activity.payload["object"]["content"]
-                self.assertTrue(content.startswith("Rewatched "), content)
+                self.assertTrue(content.startswith("<p>Rewatched "), content)
                 undated.refresh_from_db()
                 self.assertEqual((undated.watched_date, undated.rating), (None, 4.0))
 
@@ -838,4 +838,4 @@ class SeriesPublicationTests(TestCase):
 
         again.refresh_from_db()
         content = again.activity.payload["object"]["content"]
-        self.assertTrue(content.startswith("Rewatched "), content)
+        self.assertTrue(content.startswith("<p>Rewatched "), content)

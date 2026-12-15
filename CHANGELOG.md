@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Posting a recap again updates its post, and taking its link back deletes it.
+
+### Fixed
+
+- The home page stays up when a link to the server is shared widely on the Fediverse.
+- Profiles holding thousands of titles open faster.
+- On Mastodon and other apps, a post's sentence, review and hashtags are evenly spaced.
+- Relays and bridges delivering in waves are turned away far less often.
+- A post's replies, likes and shares are cached like the post itself.
+- A series Letterboxd lists as a movie is matched to the series of its year, not a later movie.
+
+### Upgrading
+
+As `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sed -i 's/^FEDI_INBOX_RATELIMIT=30$/FEDI_INBOX_RATELIMIT=600/' .env
+sudo systemctl try-restart moviebuff.service
+```
+
+Let the nginx site cache a post's replies, likes and shares, as `deploy/nginx/moviebuff.conf` does:
+
+```bash
+sudo sed -i 's|"~^/notes/\[0-9a-f-\]+\$"|"~^/notes/[0-9a-f-]+(?:/(?:replies\|likes\|shares))?$"|' /etc/nginx/sites-available/moviebuff*
+sudo grep -q 'replies|likes|shares' /etc/nginx/sites-available/moviebuff* && sudo nginx -t && sudo systemctl reload nginx
+```
+
 ## 0.6.2 — 2026-12-12
 
 ### Changed

@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.db.models import Exists, OuterRef, Q
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 
@@ -89,7 +89,9 @@ def _run_step(task, job, step, batch, again, language):
         left = step(job, limit=batch)
     except Exception as error:
         # Written to the job before the worker is told, so the job is legible either way.
-        fail(job, error)
+        if not fail(job, error):
+            logger.info("Import %s discarded while a batch ran", job.pk, exc_info=True)
+            return
         raise task.retry(exc=error, countdown=RETRY_DELAY) from error
     if left:
         again.delay(job.pk, language)
@@ -117,11 +119,15 @@ def _claim(job, running, *, retried: bool) -> bool:
     return bool(claimed)
 
 
-def fail(job, error):
-    """Leave the job saying what went wrong, in something a member can read."""
+def fail(job, error) -> bool:
+    """Leave the job saying what went wrong, in something a member can read; False if it is gone."""
     job.state = ImportJob.FAILED
     job.last_error = str(error)[:500]
-    job.save(update_fields=["state", "last_error", "updated_at"])
+    return bool(
+        ImportJob.objects.filter(pk=job.pk).update(
+            state=job.state, last_error=job.last_error, updated_at=timezone.now()
+        )
+    )
 
 
 def queue_scan(job, language=None) -> bool:

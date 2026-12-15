@@ -29,6 +29,24 @@ class ScrollingCostsLessThanArrivingTests(TestCase):
             self.client.get(url, **kwargs)
         return [q["sql"] for q in captured.captured_queries]
 
+    def test_a_shelf_twice_as_long_costs_no_more_queries(self):
+        # A card reading a film's column its shelf did not load would ask for it, film by film.
+        for tab in ("watchlist", "watched"):
+            with self.subTest(tab=tab):
+                url = reverse("actor", args=["alice"]) + f"?tab={tab}"
+                # The first answer also fills the server-wide caches.
+                self.queries_for(url)
+                before = len(self.queries_for(url))
+                for index in range(20, 40):
+                    movie = Movie.objects.create(
+                        title=f"Extra {index}", overview="", tmdb_poster_path=""
+                    )
+                    Watchlist.objects.create(user=self.user, movie=movie)
+                    Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
+
+                self.assertEqual(len(self.queries_for(url)), before)
+                Movie.objects.filter(title__startswith="Extra").delete()
+
     def test_a_continuation_does_not_pay_for_the_tabs_it_does_not_draw(self):
         # Only the tab strip reads the counts: a request for more posters draws no strip and never
         # asks.

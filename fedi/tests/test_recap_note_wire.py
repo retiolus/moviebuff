@@ -6,6 +6,9 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from fedi.audience import AS_PUBLIC, Visibility
 from fedi.cards import RECAP, build_card
+from fedi.models import FediActivity
+from fedi.services.accounts import LIMIT
+from fedi.services.notes import withdraw_note
 from fedi.services.recap_notes import Picture, recap_content, write_recap_note
 from fedi.utils import AP_CONTEXT
 from notifications.tests.harness import a_member
@@ -25,14 +28,14 @@ class RecapNoteTests(TestCase):
     def setUpTestData(cls):
         cls.member = a_member("rosa")
 
-    def write(self, visibility=Visibility.PUBLIC, text="My year <3", pictures=()):
-        with patch("fedi.services.recap_notes.enqueue_fanout") as fanout:
+    def write(self, visibility=Visibility.PUBLIC, text="My year <3", pictures=(), year=2025):
+        with patch("fedi.utils.enqueue_fanout") as fanout:
             with self.captureOnCommitCallbacks(execute=True):
                 act = write_recap_note(
                     owner=self.member,
                     text=text,
                     link=LINK,
-                    year=2025,
+                    year=year,
                     visibility=visibility,
                     pictures=pictures,
                 )
@@ -71,6 +74,45 @@ class RecapNoteTests(TestCase):
         note = act.payload["object"]
         self.assertNotIn(AS_PUBLIC, note["to"] + note.get("cc", []))
         self.assertEqual(act.visibility, Visibility.FOLLOWERS)
+
+    def test_posting_again_for_the_same_readers_edits_the_post_standing(self):
+        first, _ = self.write()
+        written = dict(first.payload["object"])
+        again, fanout = self.write(text="My whole year", pictures=(STORY,))
+        note = again.payload["object"]
+        self.assertEqual(again.pk, first.pk)
+        self.assertEqual((again.type, again.payload["type"]), ("Update", "Update"))
+        self.assertTrue(again.payload["id"].startswith(f"{written['id']}#updates/"))
+        self.assertEqual((note["id"], note["published"]), (written["id"], written["published"]))
+        self.assertIn("updated", note)
+        self.assertIn("My whole year", note["content"])
+        self.assertEqual(note["attachment"][0]["url"], STORY.url)
+        fanout.assert_called_once_with(again)
+
+    def test_other_readers_or_a_deleted_post_get_a_new_one_and_other_years_stay(self):
+        last_year, _ = self.write(year=2024)
+        first, _ = self.write()
+        moved, _ = self.write(Visibility.FOLLOWERS)
+        first.refresh_from_db()
+        self.assertEqual(first.type, "Delete")
+        self.assertIsNotNone(first.deleted_at)
+        self.assertEqual(moved.type, "Create")
+        withdraw_note(self.member, moved, moved.payload["object"]["id"])
+        fresh, _ = self.write(Visibility.FOLLOWERS)
+        self.assertEqual(fresh.type, "Create")
+        self.assertEqual(len({first.pk, moved.pk, fresh.pk}), 3)
+        self.assertEqual(FediActivity.objects.get(pk=last_year.pk).type, "Create")
+
+    def test_a_limit_moved_since_the_post_gives_a_new_one_for_the_readers_it_now_reaches(self):
+        free, _ = self.write()
+        with patch("fedi.services.domains.account_block_of", return_value=LIMIT):
+            limited, _ = self.write()
+        lifted, _ = self.write()
+        free.refresh_from_db()
+        limited.refresh_from_db()
+        self.assertEqual((free.type, limited.type), ("Delete", "Delete"))
+        self.assertEqual(limited.visibility, Visibility.UNLISTED)
+        self.assertEqual((lifted.type, lifted.visibility), ("Create", Visibility.PUBLIC))
 
     def test_the_post_answers_at_its_own_address(self):
         act, _ = self.write()

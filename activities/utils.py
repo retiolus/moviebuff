@@ -49,6 +49,11 @@ def rated_line(rating: float) -> str:
     return gettext("Rated %(rating)s/5 %(stars)s") % {"rating": rating, "stars": stars_of(rating)}
 
 
+def _paragraphs(lines: list[str], review_html: str, hashtags: str) -> str:
+    """Return the sentence, the member's words and the hashtags as paragraphs of their own."""
+    return _cleaner.clean(f"<p>{'<br>'.join(lines)}</p>{review_html}<p>{hashtags}</p>")
+
+
 def spoiler_warning(subject: str) -> str:
     """Return the content warning a review that spoils ``subject`` is folded under."""
     return pgettext("content warning", "Spoiler: %(subject)s") % {"subject": subject}
@@ -74,13 +79,8 @@ def build_activity_content(watched, *, verb: str = "Watched", review_html: str =
     if watched.rating is not None:
         parts.append(rated_line(watched.rating))
 
-    if review_html:
-        parts.append(review_html)
-
-    parts.append(hashtag_html(hashtags_for("Movie", watched=True, rating=watched.rating)))
-
-    html = "<br>".join(parts)
-    return _cleaner.clean(html)
+    hashtags = hashtag_html(hashtags_for("Movie", watched=True, rating=watched.rating))
+    return _paragraphs(parts, review_html, hashtags)
 
 
 def build_tv_activity_content(
@@ -108,9 +108,5 @@ def build_tv_activity_content(
     if graded and not graded_in_sentence:
         parts.append(rated_line(rating))
 
-    if review_html:
-        parts.append(review_html)
-
-    parts.append(hashtag_html(hashtags_for("TV", watched=watched, rating=rating)))
-
-    return _cleaner.clean("<br>".join(parts))
+    hashtags = hashtag_html(hashtags_for("TV", watched=watched, rating=rating))
+    return _paragraphs(parts, review_html, hashtags)

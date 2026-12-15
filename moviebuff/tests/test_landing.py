@@ -12,7 +12,14 @@ from django.utils import timezone
 
 from fedi.audience import Visibility
 from fedi.models import FediActivity
-from moviebuff.landing import FAN_POOL, LATELY, highest_rated, rated_by_members, services
+from moviebuff.landing import (
+    FAN_POOL,
+    LATELY,
+    highest_rated,
+    rated_by_members,
+    rated_pool,
+    services,
+)
 from moviebuff.viewing_dates import Precision
 from movies.entries import log_viewing as log_film_viewing
 from movies.models import Movie, Watched
@@ -53,14 +60,14 @@ class HighestRatedTests(TestCase):
                 Watched.objects.create(watched_date=NOW, user=member, movie=film, rating=rating)
 
     def fanned(self):
-        return [rated.title for rated in highest_rated(first)]
+        return [rated.title for rated in highest_rated(rated_pool(), first)]
 
     def test_the_best_goes_in_front_and_the_others_fan_out_from_it(self):
         one, two, three, four, five, _six = self.films
 
         self.assertEqual(self.fanned(), [four, two, one, three, five])
-        self.assertEqual(highest_rated(first)[2].average, 5.0)
-        self.assertEqual(highest_rated(first)[2].members, 2)
+        self.assertEqual(highest_rated(rated_pool(), first)[2].average, 5.0)
+        self.assertEqual(highest_rated(rated_pool(), first)[2].members, 2)
 
     def test_the_five_are_drawn_from_the_best_rated_only(self):
         for number in range(7, 13):
@@ -69,7 +76,7 @@ class HighestRatedTests(TestCase):
                 Watched.objects.create(watched_date=NOW, user=member, movie=film, rating=1.0)
         drawn_from = []
 
-        highest_rated(lambda pool, count: drawn_from.extend(pool) or pool[:count])
+        highest_rated(rated_pool(), lambda pool, count: drawn_from.extend(pool) or pool[:count])
 
         self.assertEqual(len(drawn_from), FAN_POOL)
         self.assertTrue(set(self.films) <= {rated.title for rated in drawn_from})
@@ -78,14 +85,14 @@ class HighestRatedTests(TestCase):
         six = self.films[5]
         Watched.objects.create(watched_date=NOW, user=self.alice, movie=six, rating=5.0)
 
-        rated = next(rated for rated in highest_rated(first) if rated.title == six)
+        rated = next(rated for rated in highest_rated(rated_pool(), first) if rated.title == six)
 
         self.assertEqual((rated.average, rated.members), (3.75, 2))
 
     def test_fewer_than_five_titles_rated_by_two_members_draw_no_fan(self):
         Watched.objects.filter(user=self.bob, movie__in=self.films[3:]).delete()
 
-        self.assertEqual(highest_rated(first), [])
+        self.assertEqual(highest_rated(rated_pool(), first), [])
 
     def test_what_keeps_a_title_off_the_fan(self):
         best = self.films[0]
@@ -340,6 +347,9 @@ class LandingPageTests(TestCase):
     def test_a_guest_sees_the_fan_the_services_and_the_latest_grades(self):
         # However much the server holds; one of them asks whether visitors may see a recap.
         with self.assertNumQueries(8):
+            self.client.get(reverse("home"))
+        # A link shared on the Fediverse brings hundreds of guests within a minute.
+        with self.assertNumQueries(1):
             response = self.client.get(reverse("home"))
 
         self.assertTemplateUsed(response, "moviebuff/landing.html")

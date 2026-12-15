@@ -8,7 +8,9 @@ from urllib.parse import quote, unquote, urlparse
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -95,7 +97,11 @@ class MakingTests(TestCase):
 
     def test_taking_it_back_stops_the_link(self):
         recap = self.make()
-        self.assertTrue(revoke_recap(user=self.user, year=YEAR))
+        with CaptureQueriesContext(connection) as queries:
+            self.assertTrue(revoke_recap(user=self.user, year=YEAR))
+        # Locked before its posts are read: a post being written is withdrawn with them.
+        first = next(q["sql"] for q in queries.captured_queries if q["sql"].startswith("SELECT"))
+        self.assertIn("FOR UPDATE", first)
         self.assertEqual(self.client.get(recap.get_absolute_url()).status_code, 404)
 
 
@@ -528,12 +534,13 @@ class PublishingTests(TestCase):
         here = absolute_url(f"/recap/{recap.key}/")
         self.assertEqual(note["recap"], {"year": YEAR, "href": here})
         pictures = note["attachment"]
+        drawn_at = f"?v={int(recap.card_drawn_at.timestamp())}"
         self.assertEqual(
             [(each["type"], each["url"], each["width"]) for each in pictures],
             [
-                ("Image", f"{here}stories/summary.png", 1080),
-                ("Image", f"{here}stories/genres.png", 1080),
-                ("Image", f"{here}card.png", 1200),
+                ("Image", f"{here}stories/summary.png{drawn_at}", 1080),
+                ("Image", f"{here}stories/genres.png{drawn_at}", 1080),
+                ("Image", f"{here}card.png{drawn_at}", 1200),
             ],
         )
         self.assertEqual(
@@ -546,6 +553,24 @@ class PublishingTests(TestCase):
         )
         for each in pictures:
             self.assertEqual(self.client.get(urlparse(each["url"]).path).status_code, 200)
+
+    def test_a_post_standing_is_updated_and_taken_down_with_the_link(self):
+        make_recap(user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY)
+        manage = reverse("recap_manage", args=[YEAR])
+        self.assertNotContains(self.client.get(manage), "Update the post")
+        self.post({"visibility": Visibility.UNLISTED})
+        page = self.client.get(manage)
+        self.assertContains(page, "Update the post")
+        self.assertContains(page, "and your post is deleted.")
+        self.assertEqual(page.context["publish"].initial["visibility"], Visibility.UNLISTED)
+        updated = self.post({"visibility": Visibility.UNLISTED, "text": "Again"}, follow=True)
+        self.assertContains(updated, "Your post was updated.")
+        posted = FediActivity.objects.get(actor=self.user.fediactor)
+        self.assertEqual(posted.type, "Update")
+        self.client.post(reverse("recap_revoke", args=[YEAR]))
+        posted.refresh_from_db()
+        self.assertEqual(posted.type, "Delete")
+        self.assertIsNotNone(posted.deleted_at)
 
     def test_more_than_four_pictures_or_ones_not_drawn_are_refused(self):
         recap = make_recap(

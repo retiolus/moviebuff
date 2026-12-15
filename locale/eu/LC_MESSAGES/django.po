@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 21:13+0100\n"
+"POT-Creation-Date: 2026-12-15 17:09+0100\n"
 "PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -11962,6 +11962,16 @@ msgid "Post it on MovieBuff"
 msgstr "MovieBuff aplikazioan aurkitua"
 
 #: recap/templates/recap/manage.html
+#, fuzzy
+#| msgid "Open the post"
+msgid "Update the post"
+msgstr "Ireki argitalpena"
+
+#: recap/templates/recap/manage.html
+msgid "Another audience deletes your post and writes a new one."
+msgstr ""
+
+#: recap/templates/recap/manage.html
 #, python-format
 msgid "Whoever reads the post will see %(counter)s entry that isn't public."
 msgid_plural "Whoever reads the post will see %(counter)s entries that aren't public."
@@ -11985,6 +11995,10 @@ msgstr "Sortu rola"
 #| msgid "Make the role"
 msgid "Make the link"
 msgstr "Sortu rola"
+
+#: recap/templates/recap/manage.html
+msgid "Take the link back? It stops working for everyone who has it, and your post is deleted."
+msgstr ""
 
 #: recap/templates/recap/manage.html
 msgid "Take the link back? It stops working for everyone who has it."
@@ -12053,6 +12067,12 @@ msgstr "Zure kontua ezabatzen ari da."
 #| msgid "This post could not be shown here."
 msgid "The post could not be written: check its words."
 msgstr "Ezin izan da argitalpen hau hemen erakutsi."
+
+#: recap/views.py
+#, fuzzy
+#| msgid "Your appeal was accepted."
+msgid "Your post was updated."
+msgstr "Zure errekurtsoa onartu da."
 
 #: recap/views.py
 #, fuzzy

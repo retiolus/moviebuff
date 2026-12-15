@@ -118,16 +118,19 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   every visitor shares one rate limit.
 - Don't add a `Content-Security-Policy`: MovieBuff sends its own, and a second one breaks the pages.
 - Allow uploads of 34 MB (`client_max_body_size`) for imports: a Tautulli history may weigh 32.
+- If you limit the inboxes (`/inbox`, `/users/<name>/inbox`) by address, let a relay's waves in:
+  about 5 requests a second with a burst of 300 (`limit_req ... burst=300 nodelay`). A worker of
+  two processes takes about two minutes over such a wave, imports and deliveries waiting behind.
 - Compress stylesheets and scripts (`gzip_types`), and let browsers keep the hashed files under
   `/static/` for good: their names change with their content.
 - Let `/robots.txt` through to the application, which keeps AI crawlers off the site and
   every crawler off the pages that would read TMDB for titles the server does not hold.
-- Cache ActivityPub objects, follow lists, WebFinger and NodeInfo for the time their
-  `Cache-Control` allows, with `proxy_cache_lock`: a boost brings hundreds of servers for the same
-  post within seconds, more than the workers answer before those servers give up. Keep JSON only,
-  never an outbox nor a request carrying a cookie; leave out `proxy_cache_valid`, which would keep
-  what the application does not mark public, and `proxy_cache_use_stale updating`, which keeps
-  serving a deleted post.
+- Cache ActivityPub objects, a post's replies, likes and shares, follow lists, WebFinger and
+  NodeInfo for the time their `Cache-Control` allows, with `proxy_cache_lock`: a boost brings
+  hundreds of servers for the same post within seconds, more than the workers answer before those
+  servers give up. Keep JSON only, never an outbox nor a request carrying a cookie; leave out
+  `proxy_cache_valid`, which would keep what the application does not mark public, and
+  `proxy_cache_use_stale updating`, which keeps serving a deleted post.
 - **A recap before signing up** is off until a moderator ticks it in Administration › Settings:
   each visitor's history is then looked up on TMDB with this server's key, and a visitor reading
   their Plex or Jellyfin has this server call plex.tv or their server. Below the box, how

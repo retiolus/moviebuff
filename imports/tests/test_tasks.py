@@ -5,6 +5,7 @@ can act on.
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.db import DatabaseError
 from django.test import TestCase, override_settings
 from django.utils.translation import gettext_lazy
 
@@ -149,9 +150,20 @@ class QueueTests(TestCase):
         self.assertEqual(self.job.state, ImportJob.FAILED)
         matcher.match.assert_not_called()
 
-    def test_a_job_deleted_while_it_waited_is_not_an_error(self):
+    def test_a_job_deleted_while_it_waited_or_ran_is_not_an_error(self):
         job_id = self.job.pk
-        self.job.delete()
 
+        def discarded(job, limit):
+            ImportJob.objects.filter(pk=job.pk).delete()
+            raise DatabaseError("Save with update_fields did not affect any rows.")
+
+        with (
+            patch.object(tasks.services, "scan", side_effect=discarded),
+            patch.object(tasks.scan_import, "retry") as retry,
+            self.assertLogs("imports.tasks", "INFO"),
+        ):
+            tasks.scan_import(job_id)
+
+        retry.assert_not_called()
         tasks.scan_import(job_id)
         tasks.apply_import(job_id)

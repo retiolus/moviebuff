@@ -378,7 +378,10 @@ if REGISTRATION_MODE not in REGISTRATION_MODES:
     raise ImproperlyConfigured(f"REGISTRATION_MODE must be one of {', '.join(REGISTRATION_MODES)}")
 # Mastodon's own cap: a long post with its context and signatures fits under it.
 FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=1024 * 1024)
-FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
+# POSTs per minute from one address: what a relay or a bridge sends in one wave.
+FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=600)
+# Of those, signed by a key not held yet: each sends a worker to the sender's chosen host.
+FEDI_INBOX_NEW_KEY_RATELIMIT = env.int("FEDI_INBOX_NEW_KEY_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
 FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
 FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)

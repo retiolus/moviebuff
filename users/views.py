@@ -221,6 +221,18 @@ _SHELF_READERS = {
 SHELF_TABS = tuple(_SHELF_READERS)
 
 
+def _profile_posts(actor, *, visible):
+    """Return every stored version of the notes ``actor`` posted that ``visible`` lets be read."""
+    qs = actor.activities.filter(
+        type__in=["Create", "Update"],
+        payload__object__type="Note",
+        # An answer belongs under what it answers, not on a page of films.
+        answers="",
+        deleted_at__isnull=True,
+    )
+    return narrowed(qs, visible)
+
+
 def _profile_activities(actor, *, visible, viewer):
     """Return the newest row of each note ``actor`` has posted that ``viewer`` is allowed to see.
 
@@ -228,16 +240,18 @@ def _profile_activities(actor, *, visible, viewer):
     """
     if not actor:
         return FediActivity.objects.none()
-    qs = actor.activities.filter(
-        type__in=["Create", "Update"],
-        payload__object__type="Note",
-        # An answer belongs under what it answers, not on a page of films.
-        payload__object__inReplyTo__isnull=True,
-        deleted_at__isnull=True,
+    rows = newest_per_note(_profile_posts(actor, visible=visible))
+    return without_hidden(rows, viewer, TITLE_PATHS, owner="actor__user")
+
+
+def _profile_post_count(actor, *, visible, viewer) -> int:
+    """Count the notes :func:`_profile_activities` returns without picking each one's newest row."""
+    if not actor:
+        return 0
+    rows = without_hidden(
+        _profile_posts(actor, visible=visible), viewer, TITLE_PATHS, owner="actor__user"
     )
-    return without_hidden(
-        newest_per_note(narrowed(qs, visible)), viewer, TITLE_PATHS, owner="actor__user"
-    )
+    return rows.exclude(object_id="").values("object_id").distinct().count()
 
 
 def _profile_counts(user, actor, *, viewer, visible, known=None) -> dict:
@@ -250,8 +264,7 @@ def _profile_counts(user, actor, *, viewer, visible, known=None) -> dict:
     if "activity" in known:
         counts["activity"] = known["activity"]
     else:
-        # An edit posts a second activity about the same note: count notes, not activities.
-        counts["activity"] = _profile_activities(actor, visible=visible, viewer=viewer).count()
+        counts["activity"] = _profile_post_count(actor, visible=visible, viewer=viewer)
 
     def films(rows):
         return without_hidden(rows, viewer, owner="user").count()

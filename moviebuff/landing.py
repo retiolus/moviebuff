@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Avg, Count, Exists, OuterRef, Q, QuerySet
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.utils.translation import pgettext_lazy
+from django.utils.translation import get_language, pgettext_lazy
 
 from connections.known_services import KNOWN
 from fedi.audience import Visibility
@@ -22,6 +23,7 @@ from fedi.services.tv import episode_code
 from imports.sources import sources
 from moviebuff.sensitive import Category, without_kinds
 from moviebuff.service_tiles import logo_of
+from moviebuff.version import running_version
 from movies.models import Movie, Watched
 from tv.models import TvShow, TvWatch
 
@@ -32,6 +34,8 @@ FAN_POOL = 10
 MIN_RATINGS = 2
 ENTRIES = 4
 LATELY = timedelta(days=183)
+# The same for every guest: a link shared on the Fediverse brings hundreds within a minute.
+KEPT_FOR = 60
 
 WATCHED = pgettext_lazy("what a member did, before the title", "watched")
 REWATCHED = pgettext_lazy("what a member did, before the title", "rewatched")
@@ -119,14 +123,20 @@ def _ranked(model, subject: str) -> list[RatedTitle]:
     ]
 
 
-def highest_rated(pick: Callable[[list, int], list] = random.sample) -> list[RatedTitle]:
-    """Return five of the best rated titles in the fan's order, the best in front, or none.
+def rated_pool() -> list[RatedTitle]:
+    """Return the best rated titles, best first.
 
     A series is ranked on the grades given to the whole series, never to a season of it.
     """
     pool = _ranked(Watched, "movie") + _ranked(TvWatch, "show")
     pool.sort(key=lambda rated: (-rated.average, -rated.members))
-    pool = pool[:FAN_POOL]
+    return pool[:FAN_POOL]
+
+
+def highest_rated(
+    pool: list[RatedTitle], pick: Callable[[list, int], list] = random.sample
+) -> list[RatedTitle]:
+    """Return five titles of the pool in the fan's order, the best in front, or none."""
     if len(pool) < FAN:
         return []
     best = sorted(pick(pool, FAN), key=lambda rated: (-rated.average, -rated.members))
@@ -134,6 +144,7 @@ def highest_rated(pick: Callable[[list, int], list] = random.sample) -> list[Rat
 
 
 def _latest_per_member(rows: QuerySet) -> QuerySet:
+    # Kept in the shared cache: nothing a stranger may not read.
     return (
         rows.filter(
             _shown_members(),
@@ -146,6 +157,7 @@ def _latest_per_member(rows: QuerySet) -> QuerySet:
         .exclude(activity__backfilled=True)
         .order_by("user", "-graded_at", "-pk")
         .distinct("user")
+        .defer("user__password", "user__email", "user__userprofile__calendar_token")
     )
 
 
@@ -253,9 +265,13 @@ def home(request):
     # The installed app starts at "/": open on the feed, not on the member's own page.
     if request.user.is_authenticated:
         return redirect("subscribed_timeline")
-    rated = rated_by_members()
+    pool, rated = cache.get_or_set(
+        f"landing:{running_version()}:{get_language()}",
+        lambda: (rated_pool(), rated_by_members()),
+        KEPT_FOR,
+    )
     context = {
-        "fan": highest_rated(),
+        "fan": highest_rated(pool),
         "services": services(),
         "featured": rated[0] if rated else None,
         "rows": rated[1] if rated else [],

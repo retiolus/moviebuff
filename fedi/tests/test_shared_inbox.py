@@ -332,7 +332,7 @@ class SharedInboxRoutingTests(TestCase):
     @override_settings(FEDI_INBOX_RATELIMIT=2, TRUSTED_PROXIES=["127.0.0.1"])
     def test_one_peer_spending_its_turn_does_not_cost_another(self):
         # Every delivery reaches gunicorn from nginx, so counted by the socket address the whole
-        # Fediverse would share thirty deliveries a minute.
+        # Fediverse would share one budget.
         def delivery(number):
             return {
                 "type": "Create",
@@ -351,6 +351,34 @@ class SharedInboxRoutingTests(TestCase):
 
         self.assertEqual([answer.status_code for answer in busy], [202, 202, 429])
         self.assertEqual(other.status_code, 202)
+
+    @override_settings(
+        FEDI_INBOX_RATELIMIT=3, FEDI_INBOX_NEW_KEY_RATELIMIT=1, TRUSTED_PROXIES=["127.0.0.1"]
+    )
+    def test_a_key_not_held_spends_the_smaller_budget(self):
+        cases = ((None, "203.0.113.21", [202, 429, 429]), (True, "203.0.113.22", [202, 202, 202]))
+        for held, address, expected in cases:
+            with self.subTest(held=held):
+                with (
+                    patch("fedi.views.held_key_verdict", return_value=held),
+                    patch("fedi.views.process_inbox_activity.delay"),
+                ):
+                    answers = [
+                        shared_inbox(
+                            self.post(
+                                {
+                                    "type": "Create",
+                                    "id": f"https://remote.example/notes/{address}/{n}/activity",
+                                    "actor": self.remote_actor,
+                                    "to": [AS_PUBLIC],
+                                    "object": {"type": "Note"},
+                                },
+                                HTTP_X_FORWARDED_FOR=address,
+                            )
+                        ).status_code
+                        for n in range(3)
+                    ]
+                self.assertEqual(answers, expected)
 
 
 NOTE = "https://remote.example/notes/7"
