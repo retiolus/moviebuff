@@ -729,9 +729,10 @@ class TitleSearchTests(TestCase):
                 self.assertEqual(match.movie.tmdb_id, 129)
                 self.assertEqual(match.certain, certain)
                 self.assertEqual(bool(match.note), not certain)
+                connector.search_tv.assert_not_called()
 
     def test_the_year_is_dropped_when_it_finds_nothing_at_all(self):
-        connector = Mock()
+        connector = a_connector()
         connector.search_movie.side_effect = [
             [],
             [{"id": 129, "title": "Spirited Away", "release_date": "2002-09-20"}],
@@ -808,7 +809,7 @@ class CrossKindTests(TestCase):
 
     def test_a_year_that_found_nothing_is_dropped_but_said(self):
         # A title matching exactly in an unchecked year must not arrive ticked.
-        connector = Mock()
+        connector = a_connector()
         connector.search_movie.side_effect = [
             [],
             [{"id": 601234, "title": "Adolescence", "release_date": "2027-11-02"}],
@@ -820,20 +821,27 @@ class CrossKindTests(TestCase):
         self.assertFalse(match.certain)
         self.assertIn("2025", str(match.note))
 
-    def test_an_older_film_of_that_name_gives_way_to_the_series(self):
-        connector = a_connector(
-            search_tv=[{"id": 249042, "name": "Adolescence", "first_air_date": "2025-03-13"}]
-        )
-        connector.search_movie.side_effect = [
-            [{"id": 601234, "title": "Adolescence", "release_date": "2018-11-02"}],
-            [{"id": 601234, "title": "Adolescence", "release_date": "2018-11-02"}],
-        ]
+    def test_a_film_of_that_name_from_another_year_gives_way_to_the_series(self):
+        film = {"id": 601234, "title": "Adolescence"}
+        for label, by_year, by_title, certain in (
+            ("older", [{**film, "release_date": "2018-11-02"}], None, True),
+            ("later", [], {**film, "release_date": "2028-11-02"}, True),
+            ("festival year", [], {**film, "release_date": "2026-01-20"}, False),
+            ("a year before", [], {**film, "release_date": "2024-06-01"}, False),
+        ):
+            with self.subTest(label):
+                connector = a_connector(
+                    search_tv=[
+                        {"id": 249042, "name": "Adolescence", "first_air_date": "2025-03-13"}
+                    ]
+                )
+                connector.search_movie.side_effect = [by_year, [by_title or by_year[0]]]
 
-        match = Matcher(connector=connector).match(movie_entry("Adolescence", 2025))
+                match = Matcher(connector=connector).match(movie_entry("Adolescence", 2025))
 
-        self.assertIsNone(match.movie)
-        self.assertEqual(match.show.tmdb_id, 249042)
-        self.assertTrue(match.certain)
+                self.assertIsNone(match.movie)
+                self.assertEqual(match.show.tmdb_id, 249042)
+                self.assertEqual(match.certain, certain)
 
 
 class SeasonOfASeriesTests(TestCase):

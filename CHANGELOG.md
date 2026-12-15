@@ -9,6 +9,7 @@
 - On Mastodon and other apps, a post's sentence, review and hashtags are evenly spaced.
 - Relays and bridges delivering in waves are turned away far less often.
 - A post's replies, likes and shares are cached like the post itself.
+- A series Letterboxd lists as a movie is matched to the series of its year, not a later movie.
 
 ### Upgrading
 
