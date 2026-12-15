@@ -271,11 +271,16 @@ its own, in the visibility they pick, with up to four pictures they tick: the re
 | Field | Meaning |
 | --- | --- |
 | `recap` | `moviebuff:recap`: the year and the recap's page. A MovieBuff peer draws the post as a recap card, the words above it and the line linking `href` left to the card; elsewhere it is unknown and ignored. Kept only when `href` is an `https` address on the note's own host and `year` a whole number. |
-| `attachment` | One `Image` per picture, its description in `name` (as Mastodon reads it), in the language the member posted in. Served at `/recap/<key>/card.png` and `/recap/<key>/stories/<moment>.png` to anyone, `noindex`, with `Last-Modified` and `Cache-Control: no-cache`. When the recap is made again they show its new drawing, and answer nothing until it is drawn; a recap made to count more moves to a new link, and the old pictures stop answering, as they do once the link is taken back or the member's account is hidden. A card draws the first four `https` pictures served from the note's own host. |
+| `attachment` | One `Image` per picture, its description in `name` (as Mastodon reads it), in the language the member posted in. Served at `/recap/<key>/card.png` and `/recap/<key>/stories/<moment>.png` to anyone, `noindex`, with `Last-Modified` and `Cache-Control: no-cache`. When the recap is made again they show its new drawing, and answer nothing until it is drawn; a recap made to count more moves to a new link, and the old pictures stop answering, as they do once the link is taken back or the member's account is hidden. Each address ends in `?v=` and the time it was drawn, so a peer keeping pictures by address fetches a new drawing. A card draws the first four `https` pictures served from the note's own host. |
 
 Without a picture, the post carries no `attachment`, and the link's OpenGraph preview (`og:image`,
 1200×630 PNG with `og:image:alt`) is what Mastodon draws under it; with one, Mastodon draws the
 pictures and no preview.
+
+A member posts one recap of a year at a time. Posting it again to the same readers sends an `Update`
+of the standing note (same `id` and `published`, a new `updated`, id `<note>#updates/<uuid>`), which
+Mastodon shows as an edit; to other readers, the standing note gets its `Delete` and a new `Create`
+follows. Taking the recap's link back sends the note's `Delete`.
 
 ## Visibility & addressing
 

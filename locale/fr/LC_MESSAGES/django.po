@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:24+0100\n"
+"POT-Creation-Date: 2026-12-15 17:09+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11456,6 +11456,14 @@ msgid "Post it on MovieBuff"
 msgstr "Le publier sur MovieBuff"
 
 #: recap/templates/recap/manage.html
+msgid "Update the post"
+msgstr "Mettre à jour le post"
+
+#: recap/templates/recap/manage.html
+msgid "Another audience deletes your post and writes a new one."
+msgstr "Une autre audience supprime votre post et en écrit un nouveau."
+
+#: recap/templates/recap/manage.html
 #, python-format
 msgid "Whoever reads the post will see %(counter)s entry that isn't public."
 msgid_plural "Whoever reads the post will see %(counter)s entries that aren't public."
@@ -11473,6 +11481,10 @@ msgstr "Mettre à jour le récap"
 #: recap/templates/recap/manage.html
 msgid "Make the link"
 msgstr "Créer le lien"
+
+#: recap/templates/recap/manage.html
+msgid "Take the link back? It stops working for everyone who has it, and your post is deleted."
+msgstr "Révoquer le lien ? Il ne fonctionnera plus pour personne, et votre post sera supprimé."
 
 #: recap/templates/recap/manage.html
 msgid "Take the link back? It stops working for everyone who has it."
@@ -11525,6 +11537,10 @@ msgstr "Votre récap est prêt."
 #: recap/views.py
 msgid "The post could not be written: check its words."
 msgstr "Le post n’a pas pu être écrit : vérifiez son texte."
+
+#: recap/views.py
+msgid "Your post was updated."
+msgstr "Votre post a été mis à jour."
 
 #: recap/views.py
 msgid "Posted on your profile."

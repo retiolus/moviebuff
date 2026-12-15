@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 21:24+0100\n"
+"POT-Creation-Date: 2026-12-15 17:09+0100\n"
 "PO-Revision-Date: 2026-12-11 07:42+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -11458,6 +11458,14 @@ msgid "Post it on MovieBuff"
 msgstr ""
 
 #: recap/templates/recap/manage.html
+msgid "Update the post"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Another audience deletes your post and writes a new one."
+msgstr ""
+
+#: recap/templates/recap/manage.html
 #, python-format
 msgid "Whoever reads the post will see %(counter)s entry that isn't public."
 msgid_plural "Whoever reads the post will see %(counter)s entries that aren't public."
@@ -11474,6 +11482,10 @@ msgstr ""
 
 #: recap/templates/recap/manage.html
 msgid "Make the link"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Take the link back? It stops working for everyone who has it, and your post is deleted."
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -11526,6 +11538,10 @@ msgstr ""
 
 #: recap/views.py
 msgid "The post could not be written: check its words."
+msgstr ""
+
+#: recap/views.py
+msgid "Your post was updated."
 msgstr ""
 
 #: recap/views.py

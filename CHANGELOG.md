@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Posting a recap again updates its post, and taking its link back deletes it.
+
 ### Fixed
 
 - The home page stays up when a link to the server is shared widely on the Fediverse.

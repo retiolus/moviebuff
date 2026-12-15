@@ -18,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import condition, require_POST
 
 from fedi.audience import Visibility
+from fedi.services.recap_notes import UPDATE, standing_posts
 from fedi.services.recap_pieces import PICTURES_MOST
 from fedi.utils import absolute_url
 from moviebuff.landing import services
@@ -64,6 +65,7 @@ def manage(request, year):
     recap = Recap.objects.filter(user=request.user, year=year).defer("card").first()
     files = picture_files(recap) if recap and recap.card_drawn_at else []
     stories = [_story(recap, moment, name) for moment, name in files if moment != POST]
+    posted = standing_posts(request.user, year).only("visibility").first() if recap else None
     return render(
         request,
         "recap/manage.html",
@@ -79,7 +81,8 @@ def manage(request, year):
             "opens_on": recap_opens_on(year),
             "closes_on": recap_closes_on(year),
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
-            "publish": _publish_form(request.user, recap),
+            "publish": _publish_form(request.user, recap, posted),
+            "posted": posted is not None,
             "not_public": not_public(recap) if recap else 0,
             "picks": _picks(recap, stories),
             "most": PICTURES_MOST,
@@ -114,11 +117,11 @@ def _picks(recap, stories: list[dict]) -> list[dict]:
     return [{**each, "ticked": each["moment"] in ticked[:PICTURES_MOST]} for each in shown]
 
 
-def _publish_form(user, recap) -> PublishForm | None:
+def _publish_form(user, recap, posted) -> PublishForm | None:
     """The form posting the recap's link, or ``None`` before it is made."""
     if recap is None:
         return None
-    usual = shareable(default_for(user))
+    usual = posted.visibility if posted else shareable(default_for(user))
     stops_on = recap.stops_on()
     text = (
         _("My %(year)s in movies and series, as of %(day)s 🎬")
@@ -129,7 +132,9 @@ def _publish_form(user, recap) -> PublishForm | None:
     return PublishForm(
         initial={
             "text": text,
-            "visibility": usual if usual in recap.discreet_visibilities else Visibility.FOLLOWERS,
+            "visibility": usual
+            if usual in recap.discreet_visibilities or posted
+            else Visibility.FOLLOWERS,
         },
         visibilities=POST_VISIBILITIES,
     )
@@ -175,7 +180,7 @@ def publish(request, year):
             messages.error(request, _("The post could not be written: check its words."))
         return redirect("recap_manage", year=year)
     try:
-        publish_recap(
+        act = publish_recap(
             user=request.user,
             year=year,
             text=form.cleaned_data["text"],
@@ -187,7 +192,10 @@ def publish(request, year):
     except ValidationError as error:
         messages.error(request, " ".join(error.messages))
     else:
-        messages.success(request, _("Posted on your profile."))
+        if act.type == UPDATE:
+            messages.success(request, _("Your post was updated."))
+        else:
+            messages.success(request, _("Posted on your profile."))
     return redirect("recap_manage", year=year)
 
 

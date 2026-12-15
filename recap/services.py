@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
-from fedi.services.recap_notes import Picture, write_recap_note
+from fedi.services.recap_notes import Picture, withdraw_recap_posts, write_recap_note
 from fedi.services.recap_pieces import PICTURES_MOST
 from fedi.utils import absolute_url
 from moviebuff.time_zones import counting_days_for
@@ -116,12 +116,17 @@ def _widens(before: str, after: str) -> bool:
     return audiences.index(after) > audiences.index(before)
 
 
+@transaction.atomic
 def revoke_recap(*, user, year: int) -> bool:
-    """Take a recap back: its link stops working. Whether there was one."""
+    """Take a recap back: its link stops working and its posts come down. Whether there was one."""
+    # Locked first, as publishing does: a post being written comes down with the others.
+    Recap.objects.select_for_update().filter(user=user, year=year).values_list("pk").first()
+    withdraw_recap_posts(user, year)
     deleted, _rows = Recap.objects.filter(user=user, year=year).delete()
     return bool(deleted)
 
 
+@transaction.atomic
 def publish_recap(
     *,
     user,
@@ -133,7 +138,14 @@ def publish_recap(
     language: str = "",
 ):
     """Post the recap's link from the member's account, in their words, with ``pictures``."""
-    recap = Recap.objects.select_related("user").filter(user=user, year=year).defer("card").first()
+    # Locked: a double click posts once, the second click editing the first post.
+    recap = (
+        Recap.objects.select_for_update(of=("self",))
+        .select_related("user")
+        .filter(user=user, year=year)
+        .defer("card")
+        .first()
+    )
     if recap is None:
         raise ValidationError(_("Make the recap before posting it."))
     if visibility not in POST_VISIBILITIES:
@@ -163,13 +175,16 @@ def _attached(recap: Recap, moments: list[str], language: str) -> tuple[Picture,
         said = descriptions(
             recap.user.username, draw(revive(recap.facts), recap.stops_on()), ordered
         )
+    # A peer keeps a post's pictures by address: a new drawing needs a new one to be fetched again.
+    drawn = f"?v={int(recap.card_drawn_at.timestamp())}"
     return tuple(
         Picture(
             url=absolute_url(
                 recap.get_card_url()
                 if moment == POST
                 else reverse("recap_story", args=[recap.key, moment])
-            ),
+            )
+            + drawn,
             description=said[moment],
             width=card.WIDTH if moment == POST else stories.WIDTH,
             height=card.HEIGHT if moment == POST else stories.HEIGHT,
