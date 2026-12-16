@@ -3,34 +3,33 @@
 MovieBuff's interface is drawn in four layers, loaded in this order by
 `moviebuff/templates/moviebuff/base.html`:
 
-1. **Bootstrap** (`static/vendor/bootstrap/`), for layout, utilities and the
+1. Bootstrap (`static/vendor/bootstrap/`), for layout, utilities and the
    base look of forms, buttons and menus.
-2. **A theme** (`moviebuff/static/css/themes/moviebuff.css`): nothing but values
+2. A theme (`moviebuff/static/css/themes/moviebuff.css`): nothing but values
    for the design tokens below.
-3. **The bridge** (`moviebuff/static/css/bootstrap-bridge.css`), which points
+3. The bridge (`moviebuff/static/css/bootstrap-bridge.css`), which points
    Bootstrap's own variables and its hard-coded component colours at the
    tokens, so a theme reaches every button, field and menu. A theme never reads
    a `--bs-*` variable the bridge sets: the two would name each other.
-4. **The components** (`moviebuff/static/css/app.css` and each app's
+4. The components (`moviebuff/static/css/app.css` and each app's
    `<app>/static/<app>/*.css`), which never name a colour, a radius or a shadow
    of their own: they read the tokens.
 
-A different look is a different theme file. To replace the default one on a
-server, put a `css/themes/moviebuff.css` in a directory listed before the
-project's own in `STATICFILES_DIRS`, or edit the file in a fork; nothing else
-has to change. A theme must define every token, or the components that read a
+To replace the default theme on a server, put a `css/themes/moviebuff.css` in a
+directory listed before the project's own in `STATICFILES_DIRS`, or edit the
+file in a fork; nothing else has to change. A theme must define every token, or the components that read a
 missing one fall back to the browser's defaults.
 
 ## Light and dark
 
-A theme gives every token a value on `:root` — the light scheme — and restates
+A theme gives every token a value on `:root`, the light scheme, and restates
 the ones that change at night under `[data-bs-theme=dark]`, the attribute
 Bootstrap switches its own dark scheme on. Which scheme a page is drawn in is
-the member's choice, `UserProfile.appearance` in Settings → Account:
+the member's choice, `UserProfile.appearance` in Settings › Account:
 
-- **Light** or **Dark** is written into the page's `<html>` by the server, so it
+- Light or Dark is written into the page's `<html>` by the server, so it
   holds with scripting off.
-- **Follow my device** (the default, and what a guest gets) is settled by a few
+- Follow my device (the default, and what a guest gets) is settled by a few
   lines in the `<head>` of `base.html` from `prefers-color-scheme`, before the
   page is drawn, and followed live when the device switches. Without
   scripting the page stays light.
