@@ -7,6 +7,7 @@
 - The server stays responsive when a post is boosted widely across the Fediverse.
 - Season reviews relayed from Bluesky by NeoDB's bridge are filed under their series.
 - A movie given up on NeoDB shows as dropped on its post.
+- Following a member from Mastodon no longer fills your home feed with their older posts.
 
 ## 0.6.3 — 2026-12-15
 

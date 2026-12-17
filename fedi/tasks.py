@@ -1530,7 +1530,7 @@ CATCH_UP_SPACING_S = 0.2
 
 @shared_task(**KILLED_MEANS_UNDONE)
 def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
-    """Push the most recent activities, then every list, to a newly accepted follower."""
+    """Push the newest posts, then every list, to a newly accepted MovieBuff or NeoDB follower."""
     try:
         fol = FediFollower.objects.select_related("actor").get(id=follower_id)
     except FediFollower.DoesNotExist:
@@ -1541,6 +1541,11 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         or not may_deliver(fol.actor.user)
         or is_suspended(fol.actor.actor_id)
     ):
+        return 0
+    local = urlparse(fol.remote_actor_id).hostname == urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+    # Mastodon files posts that beat the ``Accept`` into the follower's home feed.
+    peer = FediRemoteActor.objects.filter(id=fol.remote_actor_id).first()
+    if not local and not (peer and peer.publishes_entries):
         return 0
 
     # An edit rewrites a note's activity in place, so a touched entry stays an ``Update``: filtering
@@ -1565,7 +1570,6 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         .order_by("-updated_at", "-id")[:LISTS_IN_CATCH_UP]
     )
     activities = [*reversed(newest), *lists]
-    local = urlparse(fol.remote_actor_id).hostname == urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
     if not local:
         # A server keeps one copy for all its accounts: what it holds as it stands is not resent.
         held = set(

@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediFollower
+from fedi.models import FediActivity, FediFollower, FediRemoteActor
 from fedi.services.notes import as_first_sight
 from movies.models import Movie
 from movies.tests.factories import corrected, logged
@@ -81,6 +81,12 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         cls.movie = Movie.objects.create(tmdb_id=1, title="Her", release_date="2013-12-18")
 
     def _follower(self):
+        FediRemoteActor.objects.create(
+            id="https://peer.example/users/bob",
+            username="bob",
+            host="peer.example",
+            is_moviebuff=True,
+        )
         return FediFollower.objects.create(
             actor=self.actor,
             remote_actor_id="https://peer.example/users/bob",

@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from fedi import tasks
-from fedi.models import FediActivity, FediDelivery, FediFollower, FediReach
+from fedi.models import FediActivity, FediDelivery, FediFollower, FediReach, FediRemoteActor
 from fedi.services.profiles import forget_remote_actor
 from fedi.utils import enqueue_fanout, holds
 
@@ -287,6 +287,10 @@ class DeliveryReachedTests(TestCase):
         )
 
         bob = self._follower()
+        FediRemoteActor.objects.update_or_create(
+            id=bob.remote_actor_id,
+            defaults={"username": "bob", "host": "peer.example", "is_moviebuff": True},
+        )
         with patch.object(tasks.deliver_activity, "apply_async") as caught_up:
             tasks.backfill_posts(bob.id)
         sent = {}

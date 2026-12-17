@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi import tasks
-from fedi.models import FediActivity, FediDelivery, FediFollower, FediReach
+from fedi.models import FediActivity, FediDelivery, FediFollower, FediReach, FediRemoteActor
 from fedi.services.list_notes import ListHeader, write_list_note
 from fedi.views import TIMELINE_PAGE_SIZE
 from moviebuff.viewing_dates import Precision, recorded_on
@@ -287,6 +287,9 @@ class ANewFollowerGetsEveryListTests(TestCase):
             inbox="https://peer.test/users/other/inbox",
             state=FediFollower.ACCEPTED,
         )
+        cls.peer = FediRemoteActor.objects.create(
+            id=cls.follower.remote_actor_id, username="other", host="peer.test", is_catalogue=True
+        )
         cls.long_ago = timezone.now() - timedelta(days=200)
 
     def a_list(self, number, *, made, visibility="public", announce=True):
@@ -352,6 +355,12 @@ class ANewFollowerGetsEveryListTests(TestCase):
 
         self.assertTrue(record.backfilled)
         self.assertCountEqual(sent, [old.id, record.id, for_followers.id])
+
+    def test_a_follower_on_a_server_that_reads_no_entries_is_sent_nothing(self):
+        self.a_list(1, made=timezone.now())
+        FediRemoteActor.objects.filter(pk=self.peer.pk).update(is_catalogue=False)
+
+        self.assertEqual(self.catch_up(), [])
 
     def test_a_member_with_federation_off_sends_a_new_follower_nothing(self):
         self.a_list(1, made=timezone.now(), visibility="followers")
