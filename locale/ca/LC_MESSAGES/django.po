@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 17:09+0100\n"
+"POT-Creation-Date: 2026-12-17 19:06+0100\n"
 "PO-Revision-Date: 2026-12-18 15:27+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -9463,6 +9463,14 @@ msgstr "ha vist una pel·lícula"
 msgctxt "what somebody did"
 msgid "added a movie"
 msgstr "ha afegit una pel·lícula"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "gave up on a series"
+msgctxt "what somebody did"
+msgid "gave up on a movie"
+msgstr "ha abandonat una sèrie"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"

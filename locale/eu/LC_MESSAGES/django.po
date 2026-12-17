@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 17:09+0100\n"
+"POT-Creation-Date: 2026-12-17 19:06+0100\n"
 "PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -9782,6 +9782,14 @@ msgstr "film bat ikusi du"
 msgctxt "what somebody did"
 msgid "added a movie"
 msgstr "film bat gehitu du"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "gave up on a series"
+msgctxt "what somebody did"
+msgid "gave up on a movie"
+msgstr "telesail bat ikusteari utzi dio"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"

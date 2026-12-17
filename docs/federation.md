@@ -475,6 +475,7 @@ note gets a `Delete`.
 - NeoDB refuses `TVEpisode`, so an episode's grade and review are lost there; its note reaches NeoDB as where its season stands.
 - NeoDB keeps one mark per season and drops it when the latest post linked to it is deleted: taking back the newest episode removes the season's mark there until the next episode is logged. Editing an older episode's note re-dates the mark to that note's `published`.
 - Only movies and series are kept: catalogue entries about books, music or games are dropped.
+- A movie a peer marks `dropped` is shown as given up on its post but filed on no shelf: movies cannot be dropped here.
 - NeoDB treats an unlisted list (`as:Public` in `cc`) as public.
 - A followers-only list over 40 KiB reaches NeoDB without its titles (NeoDB fetches pages as its
   instance actor, which follows nobody). A NeoDB collection closed to anonymous reads is shown here

@@ -5,9 +5,11 @@ The payload is what neodb.social served on 2026-08-18, kept whole on purpose.
 
 from unittest.mock import patch
 
+from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
+from django.utils import translation
 
-from fedi.cards import build_card, note_action, note_movie
+from fedi.cards import NOTE, build_card, note_action, note_movie
 from fedi.services.movies import WATCHED, ensure_movie_from_note
 from fedi.services.pieces import mark_in
 from fedi.services.tv import ensure_subject_from_note
@@ -130,6 +132,28 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(card["poster"], COVER)
         self.assertEqual(card["headline"], TITLE)
+
+    def test_a_film_given_up_is_said_on_its_card_and_filed_nowhere(self):
+        comment = "Got 45 mins in and this was so uncomfortable I had to stop it"
+        # The sentence is never searched: a title saying "watched" files nothing either.
+        for title in (TITLE, "Unwatched"):
+            with self.subTest(title=title):
+                given_up = neodb_note(
+                    content=f'<p>stopped watching <a href="{WORK}">{title}</a> <br>{comment}</p>',
+                    relatedWith=[
+                        {"type": "Status", "status": "dropped", "withRegardTo": WORK},
+                        {"type": "Comment", "content": comment, "withRegardTo": WORK},
+                    ],
+                )
+                card = build_card(given_up, movie=self.movie)
+                with translation.override("en"):
+                    said = render_to_string("moviebuff/partials/activity_verb.html", {"card": card})
+
+                self.assertEqual(note_action(given_up), NOTE)
+                self.assertEqual(card["state"], "dropped")
+                self.assertIn("gave up on a movie", said)
+                self.assertEqual(card["review"], comment)
+                self.assertEqual(card["content_html"], "")
 
     def test_the_catalogue_entry_is_read_for_the_film_it_describes(self):
         with patch("fedi.services.movies.fetch_ap_object", return_value=catalogue_entry()):

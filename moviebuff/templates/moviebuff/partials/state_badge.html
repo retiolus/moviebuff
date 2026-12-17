@@ -1,5 +1,5 @@
 {% load i18n %}
-{% comment %}Takes `state`: watched, watchlist; a show adds watching, dropped.
+{% comment %}Takes `state`: watched, watchlist, dropped; a show adds watching.
 A post that only grades or reviews wears "rating" or "review", not "watched" again.{% endcomment %}
 {% comment %}The word is wrapped so a narrow place can drop it and keep the glyph.{% endcomment %}
 {% if state == 'watchlist' %}

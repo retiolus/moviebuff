@@ -37,7 +37,14 @@ from .services.movies import (
     review_of,
     watched_date_of,
 )
-from .services.pieces import content_warning, list_envelope_in, mark_in, tag_image, tags_in
+from .services.pieces import (
+    WIRE_DROPPED,
+    content_warning,
+    list_envelope_in,
+    mark_in,
+    tag_image,
+    tags_in,
+)
 from .services.recap_pieces import recap_in, recap_pictures, without_the_link
 from .services.tv import (
     SPELLED_OUT_SPANS,
@@ -124,10 +131,11 @@ def note_action(obj: dict) -> str:
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
-    # A catalogue peer files a film on a shelf without a word of ours, in its author's language.
-    filed = _MOVIE_SHELF_ACTIONS.get(mark_in(obj).status)
-    if filed:
-        return filed
+    # A catalogue peer files a film on a shelf without a word of ours, in its author's language;
+    # a film given up on no shelf, whatever its title says.
+    status = mark_in(obj).status
+    if status:
+        return _MOVIE_SHELF_ACTIONS.get(status, NOTE)
     opening = _first_line(obj.get("content")).lower()
     if "watchlist" in opening:
         return WATCHLIST
@@ -245,7 +253,8 @@ def note_movie(obj: dict) -> tuple[str, str]:
 def card_state(action: str) -> str:
     """Return what the card says the movie is to whoever posted it.
 
-    Three states (seen, under way, on the list); a film has no middle.
+    Three states (seen, under way, on the list); a film has no middle, and one given up is
+    said by ``build_card``.
     """
     return action if action in (WATCHED, WATCHING, WATCHLIST) else ""
 
@@ -514,6 +523,8 @@ def build_card(
     movie_page = reverse("movie_details", args=[movie.id]) if movie else ""
 
     tag_name, tag_href = note_movie(obj)
+    # No film is given up here, so it is filed nowhere; a card naming one still says so.
+    given_up = action == NOTE and bool(movie or tag_name) and mark_in(obj).status == WIRE_DROPPED
     if movie:
         released = release_date_of(movie)
         year = released.year if released else None
@@ -542,7 +553,7 @@ def build_card(
     # fields are empty.
     speaks_for_itself = bool(headline or rating is not None or review or watched_date)
     content_html = ""
-    if action == NOTE or not speaks_for_itself:
+    if (action == NOTE and not given_up) or not speaks_for_itself:
         content_html = mark_safe(
             links_here(
                 localize_movie_links(sanitize_remote_html(obj.get("content") or ""), movie_page),
@@ -555,7 +566,7 @@ def build_card(
 
     return {
         "action": action,
-        "state": card_state(action),
+        "state": WIRE_STATE_DISPLAY[WIRE_DROPPED] if given_up else card_state(action),
         # A note from a server that knows no films is about no kind of thing.
         "kind": MOVIE if movie or tag_name else "",
         "headline": headline,

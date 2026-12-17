@@ -4,7 +4,8 @@ tonight's viewing.{% endcomment %}
 {% episode_span card.details.episode_spans as episodes_said %}
 {% if card.kind == 'movie' %}
     {% if card.state == 'watched' %}{% translate "watched a movie" context "what somebody did" as said %}
-    {% elif card.state == 'watchlist' %}{% translate "added a movie" context "what somebody did" as said %}{% endif %}
+    {% elif card.state == 'watchlist' %}{% translate "added a movie" context "what somebody did" as said %}
+    {% elif card.state == 'dropped' %}{% translate "gave up on a movie" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'episode' %}
     {% if card.state == 'watchlist' %}{% translate "added an episode" context "what somebody did" as said %}
     {% elif card.details.episode_number and card.details.episode_code %}{% blocktranslate with episodes=card.details.episode_code context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
