@@ -255,9 +255,23 @@ class NeodbTvMarkTests(TestCase):
             return ensure_subject_from_note(note, allow_fetch=True)
 
     def test_a_season_is_resolved_by_the_address_its_catalogue_lists(self):
-        found = self.resolve(neodb_tv_note(), season_entry())
-
-        self.assertEqual(found, self.season)
+        skybridge = "https://bridge.neodb.net/catalog/tv_season/tmdbId-95396-season-1"
+        catalogues = {
+            "NeoDB": (SEASON, season_entry()),
+            # Skybridge relays Bluesky reviews and numbers a season only in its TMDB address.
+            "Skybridge": (
+                skybridge,
+                {
+                    "id": skybridge,
+                    "type": "TVSeason",
+                    "category": "tv",
+                    "external_resources": [{"url": "https://www.themoviedb.org/tv/95396/season/1"}],
+                },
+            ),
+        }
+        for catalogue, (href, entry) in catalogues.items():
+            with self.subTest(catalogue):
+                self.assertEqual(self.resolve(neodb_tv_note(href), entry), self.season)
 
     def test_the_address_is_remembered_so_a_page_never_asks_again(self):
         self.resolve(neodb_tv_note(), season_entry())

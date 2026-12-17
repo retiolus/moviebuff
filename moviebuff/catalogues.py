@@ -138,6 +138,18 @@ def tmdb_season_url(show_id, season_number):
     return _TMDB_SEASON.format(show_id, season_number)
 
 
+_TMDB_SEASON_READ = re.compile(r"^https?://(?:www\.)?themoviedb\.org/tv/(\d+)/season/(\d{1,6})/?$")
+
+
+def tmdb_season_number(show_id, urls) -> int | None:
+    """Return the season number a TMDB address of that series' season in ``urls`` gives."""
+    for url in urls:
+        found = _TMDB_SEASON_READ.match(url)
+        if found and found[1] == str(show_id):
+            return int(found[2])
+    return None
+
+
 def tmdb_episode_url(show_id, season_number, episode_number):
     if show_id in (None, "") or season_number is None or episode_number is None:
         return None

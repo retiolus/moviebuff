@@ -5,6 +5,7 @@
 ### Fixed
 
 - The server stays responsive when a post is boosted widely across the Fediverse.
+- Season reviews relayed from Bluesky by NeoDB's bridge are filed under their series.
 
 ## 0.6.3 — 2026-12-15
 

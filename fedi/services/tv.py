@@ -42,6 +42,7 @@ from moviebuff.catalogues import (
     ids_in,
     source_rank,
     tmdb_episode_url,
+    tmdb_season_number,
     tmdb_season_url,
 )
 from moviebuff.logs import log_evt
@@ -623,7 +624,11 @@ def subject_from_catalogue_object(data: dict):
     show = _show_named_by(ids, allow_fetch=True)
     if show is None:
         return None
-    return _under(show, level, as_int(data.get("season_number")), None, allow_fetch=True)
+    season_number = as_int(data.get("season_number"))
+    if season_number is None:
+        # NeoDB's Skybridge names a season only by its TMDB address.
+        season_number = tmdb_season_number(show.tmdb_id, external_urls(data))
+    return _under(show, level, season_number, None, allow_fetch=True)
 
 
 def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
