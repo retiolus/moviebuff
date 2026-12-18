@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from fedi.cards import build_card, local_author
+from fedi.services.replies import post_reply
 from fedi.spoilers import guard
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.services.viewings import quick_watch, set_watched
@@ -313,10 +314,16 @@ class SpoilerGuardOnThePagesTests(TestCase):
 
         self.assertContains(response, 'class="activity-spoiler"')
 
-    def test_the_post_s_own_page_folds_it(self):
-        response = self.client.get(self.note_id.removeprefix("https://example.com"))
+    def test_the_post_s_page_and_an_answer_s_page_keep_it_folded(self):
+        writer = get_user_model().objects.get(username="bob")
+        reply = post_reply(writer.fediactor, self.note_id, "Mark was the one all along")
 
-        self.assertContains(response, 'class="activity-spoiler"')
+        for page, above in ((self.note_id, False), (reply.ap_id, True)):
+            with self.subTest(page=page):
+                response = self.client.get(page.removeprefix("https://example.com"))
+                self.assertEqual("activity-ancestor" in response.content.decode(), above)
+                self.assertContains(response, 'class="activity-spoiler"')
+                self.assertNotContains(response, 'class="activity-spoiler" open')
 
     def test_the_writer_s_profile_folds_it(self):
         response = self.client.get(reverse("actor", args=["bob"]))

@@ -138,14 +138,15 @@ class ThreadPageTests(TestCase):
         self.assertEqual(self.client.get(self.page, {"replies": "many"}).status_code, 200)
         self.assertEqual(self.client.get(self.page, {"replies": -3}).status_code, 200)
 
-    def test_the_post_this_one_answers_is_drawn_above_it(self):
+    def test_the_post_this_one_answers_is_drawn_above_it_whole(self):
         above = uuid.uuid4()
-        self.post(above, "The first word")
+        self.post(above, "The first word " + " ".join(f"w{number}" for number in range(200)))
         answering = uuid.uuid4()
         self.post(answering, "The second", answers=f"https://example.com/notes/{above}")
         response = self.client.get(f"/notes/{answering}")
         self.assertContains(response, "activity-ancestor")
         self.assertContains(response, "The first word")
+        self.assertNotContains(response, "long-text-fold")
 
     def test_a_post_that_answers_nothing_has_nothing_above_it(self):
         self.assertNotContains(self.client.get(self.page), "activity-ancestor")

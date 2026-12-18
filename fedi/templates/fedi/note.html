@@ -24,11 +24,11 @@ The conversation and its box live in the card's own parts: see `activity_replies
 {% comment %}What this post answers, one step up, only where this server holds it; otherwise the card keeps its
 usual line (who was answered, on which server). See `fedi/answers.py`.{% endcomment %}
 <div class="activity-ancestor">
-  {% include 'moviebuff/partials/activity_card.html' with card=answered_card quiet=True is_permalink=False %}
+  {% include 'moviebuff/partials/activity_card.html' with card=answered_card quiet=True is_permalink=False whole_words=True %}
 </div>
 {% endif %}
 
-{% include 'moviebuff/partials/activity_card.html' with card=card delete_url=delete_url is_permalink=True %}
+{% include 'moviebuff/partials/activity_card.html' with card=card delete_url=delete_url is_permalink=True whole_words=True %}
 
 {% if not card.open_to_all %}
 <p class="text-secondary small mt-2">{% translate "This post isn't public: it can't be boosted." %}</p>

@@ -1,12 +1,12 @@
 {% load i18n %}
-{% comment %}The body of a card sharing a year's recap. Takes `card`.
+{% comment %}The body of a card sharing a year's recap. Takes `card` and `whole_words`.
 A warning over the post folds all of it: the words and pictures are the author's.{% endcomment %}
 <div class="activity-about">
     {% if card.warning %}
     <details class="activity-spoiler">
         {% include 'moviebuff/partials/spoiler_summary.html' with warning=card.warning %}
     {% endif %}
-    {% if card.content_html %}{% include 'moviebuff/components/long_text.html' with body=card.content_html classes="activity-review" whole=is_permalink %}{% endif %}
+    {% if card.content_html %}{% include 'moviebuff/components/long_text.html' with body=card.content_html classes="activity-review" whole=whole_words %}{% endif %}
     <div class="activity-recap">
         <div class="activity-recap-head">
             <p class="activity-recap-title mb-0">

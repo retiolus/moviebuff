@@ -12,6 +12,7 @@
 - Season reviews relayed from Bluesky by NeoDB's bridge are filed under their series.
 - A movie given up on NeoDB shows as dropped on its post.
 - Following a member from Mastodon no longer fills your home feed with their older posts.
+- The post a reply answers is shown whole above it, not folded behind Read more.
 
 ## 0.6.3 — 2026-12-15
 
