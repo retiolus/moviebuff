@@ -93,6 +93,7 @@
 .activity-post { padding: 1rem; }
 
 [data-scripted] .activity-post:has(a.moment-link) { cursor: pointer; }
+[data-scripted] :is(.movie-review, .tv-review):has(.review-head a.moment-link) { cursor: pointer; }
 
 .activity-shared {
     display: flex;

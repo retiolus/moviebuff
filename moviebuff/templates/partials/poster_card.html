@@ -1,4 +1,5 @@
-<a href="{{ href }}"{% if rel %} rel="{{ rel }}"{% endif %} class="poster-card card h-100 shadow-sm overflow-hidden text-decoration-none">
+{% comment %}`duplicate`: the poster repeats a link drawn beside it, so the keyboard skips it; its caller hides the strip from screen readers.{% endcomment %}
+<a href="{{ href }}"{% if rel %} rel="{{ rel }}"{% endif %}{% if duplicate %} tabindex="-1"{% endif %} class="poster-card card h-100 shadow-sm overflow-hidden text-decoration-none">
     <div class="ratio ratio-2x3{% if warning %} poster-warned{% endif %}">
         {% if warning %}<span class="poster-warning">{{ warning }}</span>{% endif %}
         {% if poster_url %}

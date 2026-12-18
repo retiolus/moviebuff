@@ -346,8 +346,12 @@ class MovieDetailsWatchedTests(TestCase):
         self.assertContains(response, "0 replies")
         self.assertContains(response, 'class="activity-action activity-like')
         self.assertContains(response, 'class="activity-action activity-boost')
-        # The day watched is the way into the post, as on a card; the menu offers the same address.
-        self.assertContains(response, f'href="{watched.ap_object_id}"')
+        # The day watched is the way into the post, as on a card, and a click on the row follows it;
+        # the menu offers the same address.
+        self.assertRegex(
+            response.content.decode(),
+            rf'(?s)class="review-head[^"]*">(?:(?!</p>).)*moment-link[^>]*href="{watched.ap_object_id}"',
+        )
         self.assertNotContains(response, "Permalink")
 
     def test_an_old_published_review_is_taken_back_on_the_page_that_asks(self):

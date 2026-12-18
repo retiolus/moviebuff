@@ -4,7 +4,7 @@ The reader's own leads the list. Each row carries a card's band; it omits the fi
 <article class="movie-review d-flex gap-3 py-3 border-bottom">
   {% include 'moviebuff/components/avatar.html' with src=review.avatar_url size=40 %}
   <div class="flex-grow-1">
-    <p class="mb-1 small">
+    <p class="review-head mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{% url 'actor' review.user.username %}">{{ review.user }}</a>
       {% if review.followed %}
         {% comment %}Why this row is above the others: the reader follows its author. The order alone says nothing.{% endcomment %}

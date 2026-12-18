@@ -50,7 +50,7 @@ class ListPreview:
     href: str  # the list's page here
     name: str
     count: int  # titles on it
-    posters: tuple[dict, ...]  # up to PREVIEW_POSTERS {"url", "title", "href"}
+    posters: tuple[dict, ...]  # up to PREVIEW_POSTERS {"url", "title"}
     reading: bool = False  # a peer's list whose titles are still being read
     left_out: int = 0  # a peer's items that are neither a film nor a whole series
     unreadable: int = 0  # a peer's titles that could not be read
@@ -101,11 +101,7 @@ def list_previews(
 
 
 def _poster(work: Movie | TvShow) -> dict:
-    return {
-        "url": work.poster_url_card,
-        "title": work.display_title,
-        "href": work.get_absolute_url(),
-    }
+    return {"url": work.poster_url_card, "title": work.display_title}
 
 
 def _our_previews(envelopes: dict[str, dict]) -> dict[str, ListPreview]:

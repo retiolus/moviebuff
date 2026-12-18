@@ -1,15 +1,16 @@
-/* A click anywhere on a post follows its date link. */
+/* A click anywhere on a post or a title's review follows its date link. */
 (function () {
     'use strict';
 
-    var OWN_ACTION = 'a, button, input, textarea, select, label, summary, [role="button"]';
+    var OWN_ACTION = 'a, button, input, textarea, select, label, summary, [role="button"], ' +
+        '.review-acts, details.menu-disclosure';
 
     function target(event) {
         var element = event.target;
         if (!element || !element.closest || element.closest(OWN_ACTION)) {
             return null;
         }
-        var post = element.closest('.activity-post');
+        var post = element.closest('.activity-post, .movie-review, .tv-review');
         if (!post) {
             return null;
         }
@@ -17,7 +18,9 @@
         if (selection && !selection.isCollapsed && post.contains(selection.anchorNode)) {
             return null;
         }
-        return post.querySelector('.activity-byline a.moment-link[href]');
+        return post.querySelector(
+            '.activity-byline a.moment-link[href], .review-head a.moment-link[href]'
+        );
     }
 
     document.addEventListener('click', function (event) {

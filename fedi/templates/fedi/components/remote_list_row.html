@@ -22,11 +22,11 @@ with `description_html`, `posters` and `unreadable`; a warning over the post fol
     <span class="quiet-badge">{% blocktranslate count counter=remote_list.shown %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}</span>
   </div>
   {% if remote_list.posters %}
-  <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3">
+  <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" aria-hidden="true">
     {% for work in remote_list.posters %}
     <div class="col">
-      {% if work.release_date %}{% with year=work.release_date|date:'Y' %}{% include 'partials/poster_card.html' with poster_url=work.poster_url_card title=work.display_title year=year href=work.get_absolute_url %}{% endwith %}
-      {% else %}{% with year=work.first_air_date|date:'Y' %}{% include 'partials/poster_card.html' with poster_url=work.poster_url_card title=work.display_title year=year href=work.get_absolute_url %}{% endwith %}{% endif %}
+      {% if work.release_date %}{% with year=work.release_date|date:'Y' %}{% include 'partials/poster_card.html' with poster_url=work.poster_url_card title=work.display_title year=year href=remote_list.get_absolute_url duplicate=True %}{% endwith %}
+      {% else %}{% with year=work.first_air_date|date:'Y' %}{% include 'partials/poster_card.html' with poster_url=work.poster_url_card title=work.display_title year=year href=remote_list.get_absolute_url duplicate=True %}{% endwith %}{% endif %}
     </div>
     {% endfor %}
   </div>

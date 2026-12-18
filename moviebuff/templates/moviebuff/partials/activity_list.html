@@ -17,10 +17,11 @@ A warning over the post folds all of it: the name is the author's words.{% endco
     </p>
     {% include 'moviebuff/components/list_left_elsewhere.html' with left_out=card.left_out unreadable=card.unreadable host=card.host class="activity-facts text-secondary" %}
     {% if card.posters %}
-    <ul class="activity-list-posters list-unstyled">
+    {% comment %}Each poster opens the list, as its name does: hidden from keyboard and screen reader.{% endcomment %}
+    <ul class="activity-list-posters list-unstyled" aria-hidden="true">
         {% for poster in card.posters %}
         <li>
-            <a href="{{ poster.href }}" class="d-block ratio ratio-2x3">
+            <a href="{{ card.href }}" class="d-block ratio ratio-2x3" tabindex="-1">
                 {% if poster.url %}
                     <img src="{{ poster.url }}" class="img-fluid w-100 h-100 object-fit-cover" alt="{{ poster.title }}" loading="lazy">
                 {% else %}

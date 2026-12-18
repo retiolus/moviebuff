@@ -3,7 +3,7 @@
 <article class="tv-review d-flex gap-3 py-3 border-bottom">
   {% include 'moviebuff/components/avatar.html' with src=review.avatar_url of=review.handle size=40 %}
   <div class="flex-grow-1">
-    <p class="mb-1 small">
+    <p class="review-head mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>
       {% comment %}Two accounts can hold one name on two servers.{% endcomment %}
       <span class="text-secondary">{{ review.handle }}</span>

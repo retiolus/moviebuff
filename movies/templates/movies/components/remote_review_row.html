@@ -4,7 +4,7 @@ Ends on the band of a feed post; its menu holds the copy's address here, the ori
 <article class="movie-review d-flex gap-3 py-3 border-bottom">
   {% include 'moviebuff/components/avatar.html' with src=review.avatar_url of=review.handle size=40 %}
   <div class="flex-grow-1">
-    <p class="mb-1 small">
+    <p class="review-head mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>
       {% comment %}Two accounts can hold one name on two servers: a mixed section must tell them apart.{% endcomment %}
       <span class="text-secondary">{{ review.handle }}</span>

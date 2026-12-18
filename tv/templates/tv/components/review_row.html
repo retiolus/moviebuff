@@ -3,7 +3,7 @@
 <article class="tv-review d-flex gap-3 py-3 border-bottom">
   {% include 'moviebuff/components/avatar.html' with src=review.avatar_url size=40 %}
   <div class="flex-grow-1">
-    <p class="mb-1 small">
+    <p class="review-head mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{% url 'actor' review.user.username %}">{{ review.user }}</a>
       {% if review.followed %}
         <i class="bi bi-person-check review-followed" aria-hidden="true"></i>

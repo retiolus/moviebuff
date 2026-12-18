@@ -145,13 +145,18 @@ class APeersListPageTests(TestCase):
         self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_a_peers_lists_tab_shows_the_lists_the_reader_may_read(self):
-        self.kept(1, name="Out in the open")
+        out_in_the_open = self.kept(1, titles=1, name="Out in the open")
+        dune = self.film("Dune")
+        self.file(out_in_the_open, dune)
         self.kept(2, name="For my followers", to=[FOLLOWERS], cc=[])
 
         anybody = self.tab().content.decode()
         follower = self.tab(self.alice).content.decode()
 
         self.assertIn("Out in the open", anybody)
+        # Its name and its poster open the list, not the title.
+        self.assertEqual(anybody.count(f'href="{out_in_the_open.get_absolute_url()}"'), 2)
+        self.assertNotIn(f'href="{dune.get_absolute_url()}"', anybody)
         self.assertNotIn("For my followers", anybody)
         self.assertIn("Out in the open", follower)
         self.assertIn("For my followers", follower)

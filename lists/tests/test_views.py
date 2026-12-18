@@ -579,10 +579,16 @@ class ProfileListsTabTests(ListPagesTestCase):
         return self.client.get(reverse("actor", args=[user.username]) + "?tab=lists")
 
     def test_a_visitor_sees_the_open_lists_only(self):
-        List.objects.create(owner=self.owner, title="Out loud", visibility=Visibility.PUBLIC)
+        out_loud = List.objects.create(
+            owner=self.owner, title="Out loud", visibility=Visibility.PUBLIC
+        )
+        self.add(self.movie, lst=out_loud)
         response = self.tab(self.owner)
         self.assertContains(response, "Out loud")
         self.assertNotContains(response, "Ghibli")
+        # Its name and its poster open the list, not the title.
+        self.assertContains(response, f'href="{out_loud.get_absolute_url()}"', count=2)
+        self.assertNotContains(response, f'href="{self.movie.get_absolute_url()}"')
 
     def test_an_unlisted_list_keeps_the_tab_out_of_search_engines(self):
         List.objects.create(owner=self.owner, title="Out loud", visibility=Visibility.PUBLIC)

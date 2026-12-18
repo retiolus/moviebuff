@@ -191,15 +191,19 @@ class AListCardTests(TestCase):
         self.assertEqual(card["count"], 8)
         self.assertEqual(card["href"], reverse("list_detail", args=[lst.pk]))
         self.assertEqual(
-            [poster["href"] for poster in card["posters"]],
-            [work.get_absolute_url() for work in works[:PREVIEW_POSTERS]],
+            [poster["title"] for poster in card["posters"]],
+            [work.display_title for work in works[:PREVIEW_POSTERS]],
         )
         self.assertEqual(card["poster"], films[0].poster_url_card)
         body = self.home_of(self.bob)
         self.assertIn("8 titles", body)
-        self.assertIn(f'href="{reverse("list_detail", args=[lst.pk])}"', body)
+        # The name and every poster open the list.
+        self.assertEqual(
+            body.count(f'href="{reverse("list_detail", args=[lst.pk])}"'), 1 + PREVIEW_POSTERS
+        )
         for work in works[:PREVIEW_POSTERS]:
             self.assertIn(f'alt="{work.title}"', body)
+            self.assertNotIn(f'href="{work.get_absolute_url()}"', body)
         for work in works[PREVIEW_POSTERS:]:
             self.assertNotIn(f'alt="{work.title}"', body)
 

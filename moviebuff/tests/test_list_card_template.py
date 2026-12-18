@@ -11,7 +11,7 @@ def a_list_card(**changes) -> dict:
         "href": "/lists/1/",
         "count": 1,
         "reading": False,
-        "posters": ({"url": "/p.jpg", "title": "Dune", "href": "/movies/details/1/"},),
+        "posters": ({"url": "/p.jpg", "title": "Dune"},),
         "warning": "",
     }
     return {**card, **changes}
@@ -33,3 +33,9 @@ class AListCardBodyTests(SimpleTestCase):
 
         self.assertNotIn("<details", body)
         self.assertIn("Grim ones", body)
+
+    def test_the_posters_open_the_list_out_of_the_keyboards_and_screen_readers_way(self):
+        body = render_to_string("moviebuff/partials/activity_list.html", {"card": a_list_card()})
+
+        self.assertIn('class="activity-list-posters list-unstyled" aria-hidden="true"', body)
+        self.assertIn('<a href="/lists/1/" class="d-block ratio ratio-2x3" tabindex="-1">', body)
