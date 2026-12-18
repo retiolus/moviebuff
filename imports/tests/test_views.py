@@ -676,7 +676,7 @@ class ReviewPagesTests(TestCase):
     def test_a_big_import_is_drawn_a_page_of_each_part_at_a_time(self):
         review = reverse("import_review", args=[self.job.pk])
 
-        with self.assertNumQueries(21):
+        with self.assertNumQueries(20):
             page = self.client.get(review)
 
         # As many queries whatever the number of rows drawn, once the page's own reads are cached.

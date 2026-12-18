@@ -155,7 +155,7 @@ class InstanceInfo(models.Model):
 
 
 class Announcement(models.Model):
-    """A word from the staff, shown at the top of every page while it runs."""
+    """A word from the staff, shown at the top of the feed and the guest page while it runs."""
 
     text = models.TextField(max_length=1000)
     starts_at = models.DateTimeField(default=timezone.now)

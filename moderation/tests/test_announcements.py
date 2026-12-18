@@ -37,13 +37,19 @@ class AnnouncementTests(TestCase):
     def setUpTestData(cls):
         cls.herald = staff("herald", a_role("Heralds", 10, Capability.MANAGE_ANNOUNCEMENTS))
 
-    def banner_of(self, client) -> str:
-        return client.get(reverse("search")).content.decode()
+    def banner_of(self, client, page: str = "home") -> str:
+        return client.get(reverse(page), follow=True).content.decode()
 
-    def test_a_published_announcement_shows_on_every_page(self):
+    def test_a_published_announcement_shows_on_the_pages_a_reader_lands_on_only(self):
         announcement_publish(by=self.herald, text="Maintenance tonight")
+        member = self.client_class()
+        member.force_login(a_member("alice"))
 
         self.assertIn("Maintenance tonight", self.banner_of(self.client))
+        self.assertNotIn("Maintenance tonight", self.banner_of(self.client, "search"))
+        for feed in ("subscribed_timeline", "local_timeline", "network_timeline"):
+            self.assertIn("Maintenance tonight", self.banner_of(member, feed))
+        self.assertNotIn("Maintenance tonight", self.banner_of(member, "search"))
         line = ModerationAction.objects.get()
         self.assertEqual(line.kind, ModerationAction.Kind.ANNOUNCEMENT_PUBLISHED)
 

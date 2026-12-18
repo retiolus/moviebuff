@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Announcements show on the feed and the guest page only.
+
 ### Fixed
 
 - The server stays responsive when a post is boosted widely across the Fediverse.
