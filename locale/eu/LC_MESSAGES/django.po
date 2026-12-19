@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:58+0100\n"
+"POT-Creation-Date: 2026-12-19 15:09+0100\n"
 "PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -9792,6 +9792,38 @@ msgid "gave up on a movie"
 msgstr "telesail bat ikusteari utzi dio"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(episodes)s"
+msgctxt "what somebody did"
+msgid "reviewed %(episodes)s"
+msgstr "%(episodes)s atal ikusi ditu"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "reviewed a season"
+msgctxt "what somebody did"
+msgid "reviewed an episode"
+msgstr "denboraldi bati buruzko iritzia idatzi du"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(episodes)s"
+msgctxt "what somebody did"
+msgid "rated %(episodes)s"
+msgstr "%(episodes)s atal ikusi ditu"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "watched an episode"
+msgctxt "what somebody did"
+msgid "rated an episode"
+msgstr "atal bat ikusi du"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "added an episode"
 msgstr "atal bat gehitu du"
@@ -9808,9 +9840,39 @@ msgid "watched an episode"
 msgstr "atal bat ikusi du"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgid "Season %(number)s"
+msgctxt "what somebody did"
+msgid "reviewed season %(number)s"
+msgstr "%(number)s. denboraldia"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "reviewed a season"
+msgctxt "what somebody did"
+msgid "reviewed the specials"
+msgstr "denboraldi bati buruzko iritzia idatzi du"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "reviewed a season"
 msgstr "denboraldi bati buruzko iritzia idatzi du"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgid "Season %(number)s"
+msgctxt "what somebody did"
+msgid "rated season %(number)s"
+msgstr "%(number)s. denboraldia"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "rated a season"
+msgctxt "what somebody did"
+msgid "rated the specials"
+msgstr "denboraldi bat baloratu du"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"

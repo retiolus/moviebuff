@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:58+0100\n"
+"POT-Creation-Date: 2026-12-19 15:09+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9468,6 +9468,28 @@ msgid "gave up on a movie"
 msgstr "a abandonné un film"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "reviewed %(episodes)s"
+msgstr "a critiqué %(episodes)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "reviewed an episode"
+msgstr "a critiqué un épisode"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "rated %(episodes)s"
+msgstr "a noté %(episodes)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "rated an episode"
+msgstr "a noté un épisode"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "added an episode"
 msgstr "a ajouté un épisode"
@@ -9484,9 +9506,31 @@ msgid "watched an episode"
 msgstr "a regardé un épisode"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "reviewed season %(number)s"
+msgstr "a critiqué la saison %(number)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "reviewed the specials"
+msgstr "a critiqué les épisodes spéciaux"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "reviewed a season"
 msgstr "a critiqué une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "rated season %(number)s"
+msgstr "a noté la saison %(number)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "rated the specials"
+msgstr "a noté les épisodes spéciaux"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"

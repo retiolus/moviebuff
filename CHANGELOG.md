@@ -17,6 +17,7 @@
 - A list's preview opens the list, posters included.
 - A Plex series named with its year in brackets is found when importing.
 - A title's history reads the same for movies and series, and shows your whole review.
+- A post grading or reviewing an episode or a season names it on the feed.
 
 ## 0.6.3 — 2026-12-15
 

@@ -1,18 +1,31 @@
 {% load i18n tv_tags %}
-{% comment %}Takes `card`. A season graded after the day it was finished reads as rated, not as
-tonight's viewing.{% endcomment %}
+{% comment %}Takes `card`. A season or series graded after the day it was finished reads as rated, not
+as tonight's viewing; an episode only when its note says so (`afterwards`).{% endcomment %}
 {% episode_span card.details.episode_spans as episodes_said %}
+{% with code=card.details.episode_code number=card.details.season_number %}
 {% if card.kind == 'movie' %}
     {% if card.state == 'watched' %}{% translate "watched a movie" context "what somebody did" as said %}
     {% elif card.state == 'watchlist' %}{% translate "added a movie" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a movie" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'episode' %}
-    {% if card.state == 'watchlist' %}{% translate "added an episode" context "what somebody did" as said %}
-    {% elif card.details.episode_number and card.details.episode_code %}{% blocktranslate with episodes=card.details.episode_code context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
+    {% if card.afterwards == 'review' %}
+        {% if card.details.episode_number and code %}{% blocktranslate with episodes=code context "what somebody did" asvar said trimmed %}reviewed {{ episodes }}{% endblocktranslate %}
+        {% else %}{% translate "reviewed an episode" context "what somebody did" as said %}{% endif %}
+    {% elif card.afterwards == 'rating' %}
+        {% if card.details.episode_number and code %}{% blocktranslate with episodes=code context "what somebody did" asvar said trimmed %}rated {{ episodes }}{% endblocktranslate %}
+        {% else %}{% translate "rated an episode" context "what somebody did" as said %}{% endif %}
+    {% elif card.state == 'watchlist' %}{% translate "added an episode" context "what somebody did" as said %}
+    {% elif card.details.episode_number and code %}{% blocktranslate with episodes=code context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
     {% else %}{% translate "watched an episode" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'season' %}
-    {% if card.afterwards == 'review' %}{% translate "reviewed a season" context "what somebody did" as said %}
-    {% elif card.afterwards == 'rating' or card.state == 'watched' and card.rated_later %}{% translate "rated a season" context "what somebody did" as said %}
+    {% if card.afterwards == 'review' %}
+        {% if number %}{% blocktranslate context "what somebody did" asvar said trimmed %}reviewed season {{ number }}{% endblocktranslate %}
+        {% elif number == 0 %}{% translate "reviewed the specials" context "what somebody did" as said %}
+        {% else %}{% translate "reviewed a season" context "what somebody did" as said %}{% endif %}
+    {% elif card.afterwards == 'rating' or card.state == 'watched' and card.rated_later %}
+        {% if number %}{% blocktranslate context "what somebody did" asvar said trimmed %}rated season {{ number }}{% endblocktranslate %}
+        {% elif number == 0 %}{% translate "rated the specials" context "what somebody did" as said %}
+        {% else %}{% translate "rated a season" context "what somebody did" as said %}{% endif %}
     {% elif card.state == 'watched' %}{% translate "finished a season" context "what somebody did" as said %}
     {% elif card.state == 'watching' %}
         {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
@@ -34,3 +47,4 @@ tonight's viewing.{% endcomment %}
 {% elif card.kind == 'recap' %}{% blocktranslate with year=card.year context "what somebody did" asvar said trimmed %}shared their {{ year }} recap{% endblocktranslate %}
 {% endif %}
 {% if said %}<span class="activity-verb">{{ said }}</span>{% endif %}
+{% endwith %}

@@ -1,6 +1,7 @@
 """What a series entry publishes, by the rules a member's posts follow."""
 
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -323,6 +324,26 @@ class SeriesPublicationTests(TestCase):
         own = second.activity.payload["object"]
         self.assertTrue(own["content"].startswith("<p>Rated "), own["content"])
         self.assertEqual(own["tv"]["post"], "rating")
+
+    def test_an_episode_graded_on_a_later_day_reads_as_rated_then_reviewed(self):
+        self.client.force_login(self.user)
+        two_days_ago = timezone.now() - datetime.timedelta(days=2)
+        day = timezone.localdate(two_days_ago).isoformat()
+        with mock.patch("django.utils.timezone.now", return_value=two_days_ago):
+            self.client.post(
+                reverse("tv_log", args=["episode", self.episodes[0].pk]),
+                {"watched_date": day, "rating": "", "review": ""},
+            )
+        edit = reverse("tv_edit_watch", args=[TvWatch.objects.get(user=self.user).pk])
+        profile = reverse("actor", args=[self.user.username])
+
+        for fields, said in (
+            ({"rating": "4.0", "review": ""}, "rated S01E01"),
+            ({"rating": "4.0", "review": "Tense."}, "reviewed S01E01"),
+        ):
+            with self.subTest(said=said):
+                self.client.post(edit, {"watched_date": day, "visibility": "public", **fields})
+                self.assertContains(self.client.get(profile), said)
 
     def test_a_review_on_an_episode_of_an_evening_never_sent_is_sent(self):
         catch_up(

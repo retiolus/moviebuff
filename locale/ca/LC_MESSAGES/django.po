@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 11:58+0100\n"
+"POT-Creation-Date: 2026-12-19 15:09+0100\n"
 "PO-Revision-Date: 2026-12-18 15:27+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -9473,6 +9473,38 @@ msgid "gave up on a movie"
 msgstr "ha abandonat una sèrie"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(episodes)s"
+msgctxt "what somebody did"
+msgid "reviewed %(episodes)s"
+msgstr "ha vist %(episodes)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "reviewed a season"
+msgctxt "what somebody did"
+msgid "reviewed an episode"
+msgstr "ha fet una ressenya d'una temporada"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(episodes)s"
+msgctxt "what somebody did"
+msgid "rated %(episodes)s"
+msgstr "ha vist %(episodes)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "watched an episode"
+msgctxt "what somebody did"
+msgid "rated an episode"
+msgstr "ha vist un episodi"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "added an episode"
 msgstr "ha afegit un episodi"
@@ -9489,9 +9521,39 @@ msgid "watched an episode"
 msgstr "ha vist un episodi"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgid "Season %(number)s"
+msgctxt "what somebody did"
+msgid "reviewed season %(number)s"
+msgstr "Temporada %(number)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "reviewed a season"
+msgctxt "what somebody did"
+msgid "reviewed the specials"
+msgstr "ha fet una ressenya d'una temporada"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "reviewed a season"
 msgstr "ha fet una ressenya d'una temporada"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgid "Season %(number)s"
+msgctxt "what somebody did"
+msgid "rated season %(number)s"
+msgstr "Temporada %(number)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "rated a season"
+msgctxt "what somebody did"
+msgid "rated the specials"
+msgstr "ha valorat una temporada"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"

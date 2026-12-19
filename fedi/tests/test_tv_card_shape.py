@@ -125,13 +125,24 @@ class EpisodeCardTests(TestCase):
         self.assertEqual(card["show_href"], self.show.get_absolute_url())
         self.assertEqual(card["href"], self.season.get_absolute_url())
 
-    def finished(self, level, *, published, rating=4.0, start="2026-10-03T21:40:00+02:00"):
-        """A season or a series finished on ``start``, posted on ``published``."""
-        obj = episode_note()
-        obj["tv"] = {"type": level, "tmdb_id": SHOW_TMDB}
+    def finished(
+        self,
+        level,
+        *,
+        published,
+        rating=4.0,
+        start="2026-10-03T21:40:00+02:00",
+        stands="",
+        season=14,
+    ):
+        """An episode, a season or a series finished on ``start``, posted on ``published``."""
+        obj = episode_note(stands=stands)
+        if level != "episode":
+            obj["tv"] = {"type": level, "tmdb_id": SHOW_TMDB}
         if level == "season":
-            obj["tv"]["season_number"] = 14
-        obj["tag"][0]["type"] = "TVSeason" if level == "season" else "TVSeries"
+            obj["tv"]["season_number"] = season
+        tags = {"episode": "TVEpisode", "season": "TVSeason", "show": "TVSeries"}
+        obj["tag"][0]["type"] = tags[level]
         obj["startTime"] = start
         obj["published"] = published
         if rating is not None:
@@ -142,7 +153,7 @@ class EpisodeCardTests(TestCase):
         later = "2026-11-12T23:06:00+01:00"
         that_evening = "2026-10-03T22:10:00+02:00"
         for level, rating, published, verb in (
-            ("season", 4.0, later, "rated a season"),
+            ("season", 4.0, later, "rated season 14"),
             ("show", 4.0, later, "rated a series"),
             ("season", 4.0, that_evening, "finished a season"),
             ("show", 4.0, that_evening, "finished a series"),
@@ -151,15 +162,23 @@ class EpisodeCardTests(TestCase):
             with self.subTest(level=level, rating=rating, published=published):
                 said = self.said(self.finished(level, published=published, rating=rating))
                 self.assertIn(verb, said)
+        # An episode logged long after it was watched is no rating: only its note says one.
+        for stands in ("", "progress"):
+            with self.subTest(level="episode", stands=stands):
+                said = self.said(self.finished("episode", published=later, stands=stands))
+                self.assertIn("watched S14E18", said)
 
     def test_a_rating_or_a_review_says_so_rather_than_finished(self):
         # Graded and reviewed minutes after the evening that finished it: the note says so, not
         # the clock.
         that_evening = "2026-10-03T22:10:00+02:00"
         for level, post, verb, badge in (
-            ("season", "rating", "rated a season", "state-rating"),
+            ("season", "rating", "rated season 14", "state-rating"),
             ("show", "review", "reviewed a series", "state-review"),
-            ("season", "review", "reviewed a season", "state-review"),
+            ("season", "review", "reviewed season 14", "state-review"),
+            ("episode", "rating", "rated S14E18", "state-rating"),
+            ("episode", "review", "reviewed S14E18", "state-review"),
+            ("episode", None, "watched S14E18", "state-watched"),
             ("season", None, "finished a season", "state-watched"),
             ("season", "something else", "finished a season", "state-watched"),
         ):
@@ -169,6 +188,11 @@ class EpisodeCardTests(TestCase):
                     obj["tv"]["post"] = post
                 self.assertIn(verb, self.said(obj))
                 self.assertIn(badge, self.badge(obj))
+        for post, verb in (("rating", "rated the specials"), ("review", "reviewed the specials")):
+            with self.subTest(season=0, post=post):
+                obj = self.finished("season", published=that_evening, season=0)
+                obj["tv"]["post"] = post
+                self.assertIn(verb, self.said(obj))
 
     def badge(self, obj):
         with translation.override("en"):
@@ -199,7 +223,7 @@ class EpisodeCardTests(TestCase):
         obj["startTime"] = 5
         obj["content"] = "Watched a season on 2026-10-03."
 
-        self.assertIn("rated a season", self.said(obj))
+        self.assertIn("rated season 14", self.said(obj))
 
     def test_a_series_this_server_does_not_hold_has_one_address_for_both(self):
         self.show.delete()
