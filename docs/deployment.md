@@ -170,7 +170,8 @@ The version is also at the bottom of every page.
 ## The Jellyfin plugin
 
 Members add `https://example.com/jellyfin/manifest.json` to their Jellyfin. The plugin is built,
-not stored in git, so copy it after each build or that address answers 404:
+not stored in git, so copy it after each build or that address answers 404. Building needs Python 3
+and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), on any machine:
 
 ```bash
 python3 jellyfin-plugin/package.py --base https://example.com/jellyfin --notes "…"

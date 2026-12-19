@@ -19,6 +19,7 @@
 - A title's history reads the same for movies and series, and shows your whole review.
 - A post grading or reviewing an episode or a season names it on the feed.
 - Your name at the top of the account menu leads to your profile.
+- The deployment guide says what building the Jellyfin plugin needs.
 
 ## 0.6.3 — 2026-12-15
 
