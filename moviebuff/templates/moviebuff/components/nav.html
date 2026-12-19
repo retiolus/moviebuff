@@ -41,8 +41,8 @@ On a phone only brand, search and account sit here; destinations are in the tab 
                 {% if TO_SORT or OPEN_IMPORT %}<span class="app-account-dot" aria-hidden="true"></span>{% endif %}
             </summary>
             <ul class="dropdown-menu">
-                {% comment %}A span, not a heading: a heading would open every page's outline with the reader's name.{% endcomment %}
-                <li><span class="dropdown-header fw-semibold">@{{ user.username }}</span></li>
+                {% comment %}A link, not a heading: a heading would open every page's outline with the reader's name.{% endcomment %}
+                <li><a class="dropdown-item fw-semibold" href="{% url 'actor' user.username %}">@{{ user.username }}</a></li>
                 <li><hr class="dropdown-divider"></li>
                 {% if TO_SORT %}<li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'unplaced_list' %}"><span class="flex-grow-1">{% translate "Titles to sort" %}</span><span class="badge rounded-pill text-bg-danger">{{ TO_SORT }}</span></a></li>{% endif %}
                 {% if OPEN_IMPORT %}<li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'import_review' OPEN_IMPORT.pk %}"><span class="flex-grow-1">{% translate "Import to finish" %}</span>{% if OPEN_IMPORT.to_check %}<span class="badge rounded-pill text-bg-primary">{{ OPEN_IMPORT.to_check }}</span>{% endif %}</a></li>{% endif %}

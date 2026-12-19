@@ -85,6 +85,12 @@ class TopBarTests(TestCase):
         self.assertNotIn(MOVIEBUFF, summary)
         self.assertIn(MOVIEBUFF, page)
 
+    def test_the_menu_leads_to_the_member_s_own_profile(self):
+        _, page = self.face()
+        menu = re.search(r"app-account-menu.*?</ul>", page, re.DOTALL).group(0)
+
+        self.assertIn(f'href="{reverse("actor", args=["alice"])}">@alice</a>', menu)
+
     def test_a_member_with_a_picture_sees_it(self):
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/alice.png"
