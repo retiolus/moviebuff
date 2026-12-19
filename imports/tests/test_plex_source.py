@@ -145,9 +145,17 @@ class PlexFilmTests(SimpleTestCase):
         )
 
     def test_a_film_plex_could_not_match_is_named_by_its_title(self):
-        (entry,) = read(server(movies=[film(Guid=[], viewCount=1, lastViewedAt=EVENING)]))
+        for title, year in (("Heat", 1995), ("Heat (1995)", None)):
+            with self.subTest(title=title):
+                (entry,) = read(
+                    server(
+                        movies=[
+                            film(Guid=[], title=title, year=year, viewCount=1, lastViewedAt=EVENING)
+                        ]
+                    )
+                )
 
-        self.assertEqual((entry.title, entry.year, entry.ids), ("Heat", 1995, {}))
+                self.assertEqual((entry.title, entry.year, entry.ids), ("Heat", 1995, {}))
 
     def test_a_library_marked_played_in_one_sitting_arrives_undated(self):
         movies = [
@@ -201,9 +209,30 @@ class PlexSeriesTests(SimpleTestCase):
         self.assertEqual(series.rating, 5.0)
 
     def test_an_episode_whose_series_is_not_in_the_library_is_named_by_title(self):
-        (season,) = by_kind(read(server(episodes=[episode(1, 1, show_key="404")])), TV)
+        for named, expected in (
+            ("The Wire", ("The Wire", None)),
+            ("Battlestar Galactica (2003)", ("Battlestar Galactica", 2003)),
+        ):
+            with self.subTest(named=named):
+                row = episode(1, 1, show_key="404", grandparentTitle=named)
+                (season,) = by_kind(read(server(episodes=[row])), TV)
 
-        self.assertEqual((season.title, season.ids), ("The Wire", {}))
+                self.assertEqual((season.title, season.year, season.ids), (*expected, {}))
+
+    def test_namesakes_told_apart_by_a_year_in_the_title_stay_apart(self):
+        rows = [
+            episode(1, 1, show_key="404", grandparentTitle="V"),
+            episode(1, 1, show_key="405", grandparentTitle="V (2009)"),
+            episode(1, 1),
+        ]
+        library = [show(title="Battlestar Galactica (2003)", year=2004, Guid=[])]
+
+        seasons = by_kind(read(server(shows=library, episodes=rows)), TV)
+
+        self.assertEqual(
+            sorted((s.title, s.year or 0) for s in seasons),
+            [("Battlestar Galactica", 2004), ("V", 0), ("V", 2009)],
+        )
 
 
 @override_settings(TIME_ZONE="Europe/Paris")

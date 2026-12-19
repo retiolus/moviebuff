@@ -6,6 +6,7 @@ Without the owner's history, a film played three times is its last viewing, the 
 from __future__ import annotations
 
 import json
+import re
 
 from . import Entry, values
 from .ledger import Ledger, Work
@@ -18,6 +19,9 @@ MAX_EPISODE = 100_000
 
 # Which catalogue numbers a Plex ``Guid`` can carry, in the order a title is named by.
 PROVIDERS = ("tmdb", "imdb", "tvdb")
+
+# TheTVDB tells namesakes apart by a year in the title, "V (2009)": TMDB does not.
+YEAR_IN_TITLE = re.compile(r"^(?P<title>.+?)\s+\((?P<year>\d{4})\)$")
 
 
 def read(fileobj) -> list[Entry] | None:
@@ -201,8 +205,9 @@ class _Server:
         show = self.shows.get(key) if key else None
         if show is not None:
             return _work(show, self.prefix)
-        title = values.text(row.get("grandparentTitle"))
-        return Work(key=f"title:{title.casefold()}", title=title) if title else None
+        title, year = _titled(values.text(row.get("grandparentTitle")), None)
+        key = f"title:{title.casefold()}|{year or ''}"
+        return Work(key=key, title=title, year=year) if title else None
 
 
 class _Account:
@@ -332,10 +337,18 @@ def _numbered(key) -> tuple:
     return (len(key), key)
 
 
+def _titled(title: str, year: int | None) -> tuple[str, int | None]:
+    """Split off the year TheTVDB appends to a title, which stands for a year Plex left out."""
+    found = YEAR_IN_TITLE.match(title)
+    named = values.year(found["year"]) if found else None
+    if named is None:
+        return title, year
+    return found["title"], year or named
+
+
 def _work(item, prefix) -> Work | None:
     """Name a title by its catalogue number, else title and year: two servers' copies are one."""
-    title = values.text(item.get("title"))
-    year = values.year(item.get("year"))
+    title, year = _titled(values.text(item.get("title")), values.year(item.get("year")))
     ids = _ids(item.get("Guid"))
     key = next((f"{provider}:{ids[provider]}" for provider in PROVIDERS if provider in ids), "")
     if not key and title:

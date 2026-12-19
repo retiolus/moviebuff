@@ -15,6 +15,7 @@
 - The post a reply answers is shown whole above it, not folded behind Read more.
 - A click anywhere on a review of a movie or series opens it, as on a feed post.
 - A list's preview opens the list, posters included.
+- A Plex series named with its year in brackets is found when importing.
 
 ## 0.6.3 — 2026-12-15
 
