@@ -407,7 +407,7 @@ class PersonPageTests(TestCase):
         response = self.page()
 
         self.assertContains(response, "Read more")
-        self.assertContains(response, "word …")
+        self.assertContains(response, "word…")
 
     def test_a_short_biography_is_shown_whole(self):
         self.connector.get_person.return_value = {**BEN_STILLER, "biography": "One.\n\nTwo."}

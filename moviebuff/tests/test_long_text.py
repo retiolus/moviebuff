@@ -30,7 +30,8 @@ class LongTextTests(SimpleTestCase):
 
         head = head_of(body)
         self.assertLessEqual(len(head), 560)
-        self.assertRegex(head, r"w\d+ …")
+        # The ellipsis is glued to the last word: it never wraps onto a line of its own.
+        self.assertRegex(head, r"w\d+…</div>")
         whole = body[body.index("long-text-whole") :]
         self.assertIn("w0 w1", whole)
         self.assertIn("w199", whole)
@@ -70,5 +71,6 @@ class LongTextTests(SimpleTestCase):
         head = head_of(drawn(markup=paragraph * 10))
 
         self.assertEqual(head.count("<p>"), head.count("</p>"))
+        self.assertIn("word…</p>", head)
         self.assertIn("&lt;script&gt;", head)
         self.assertNotIn("<script>", head)

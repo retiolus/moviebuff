@@ -16,6 +16,7 @@
 - A click anywhere on a review of a movie or series opens it, as on a feed post.
 - A list's preview opens the list, posters included.
 - A Plex series named with its year in brackets is found when importing.
+- A title's history reads the same for movies and series, and shows your whole review.
 
 ## 0.6.3 — 2026-12-15
 

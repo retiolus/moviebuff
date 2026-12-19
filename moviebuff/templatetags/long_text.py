@@ -22,7 +22,7 @@ def head_of(body: str, length: int) -> str:
     if len(" ".join(words)) <= length:
         return ""
     shown = len(" ".join(words)[:length].split())
-    head = Truncator(body).words(shown, html=True, truncate=" …")
+    head = Truncator(body).words(shown, html=True, truncate="…")
     if head == str(body):
         return Truncator(body).chars(length, html=True)
     return head

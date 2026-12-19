@@ -407,6 +407,12 @@ class MovieHistoryTests(TestCase):
         logged(user=other, movie=self.movie, watched_date=timezone.now())
         self.assertEqual(movie_history(self.movie, self.user), [])
 
+    @staticmethod
+    def history(response):
+        body = response.content.decode()
+        start = body.index('class="log-history')
+        return body[start : body.index("</ol>", start)]
+
     def test_the_card_offers_every_action_a_way_out(self):
         entry = self._watch(2)
         Watchlist.objects.create(user=self.user, movie=self.movie)
@@ -418,6 +424,16 @@ class MovieHistoryTests(TestCase):
         self.assertContains(response, "2 actions")
         self.assertContains(response, reverse("remove_watched", args=[entry.id]))
         self.assertContains(response, reverse("remove_watchlist", args=[self.movie.id]))
+        self.assertIn("Remove from watchlist", self.history(response))
+
+    def test_a_long_review_is_folded_whole_not_cut(self):
+        self._watch(2, review="A slow burn. " * 20 + "The ending pays it all off.")
+        self.client.force_login(self.user)
+
+        history = self.history(self.client.get(self.url))
+
+        self.assertIn("The ending pays it all off.", history)
+        self.assertIn("Read more", history)
 
     def test_an_action_links_to_what_it_published_and_only_then(self):
         published = self._watch(2)

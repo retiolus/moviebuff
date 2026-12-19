@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 19:06+0100\n"
+"POT-Creation-Date: 2026-12-19 11:58+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10011,6 +10011,11 @@ msgstr "Enregistrer ce film"
 msgid "Edit your log"
 msgstr "Modifier votre visionnage"
 
+#: movies/templates/movies/components/log_history_actions.html
+#: tv/templates/tv/components/log_history_actions.html
+msgid "Remove from watchlist"
+msgstr "Retirer de la liste à voir"
+
 #: movies/templates/movies/components/remote_review_row.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/remote_review_row.html
@@ -11702,10 +11707,6 @@ msgstr[1] "%(counter)s nouveaux épisodes"
 #: tv/templates/tv/components/log_card.html
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
-
-#: tv/templates/tv/components/log_history_actions.html
-msgid "Remove from watchlist"
-msgstr "Retirer de la liste à voir"
 
 #: tv/templates/tv/components/log_history_actions.html
 msgid "See what was watched"

@@ -1,4 +1,4 @@
-{% load i18n ratings viewing_dates %}
+{% load fedi_words i18n ratings viewing_dates %}
 {% comment %}Every gesture the reader made about a title, oldest first. Takes `history` and `actions` (partial drawing one row's controls, given `row`).
 A row names its subject (`label`, `url`) only off the title's own page; `children` fold into their row.{% endcomment %}
 {% if history %}
@@ -24,7 +24,7 @@ A row names its subject (`label`, `url`) only off the title's own page; `childre
           {% endif %}
         </p>
         {% if row.review %}
-          <p class="mb-1 text-secondary">{{ row.review|truncatechars:120 }}</p>
+          {% include 'moviebuff/components/long_text.html' with body=row.review|words classes="mb-1 text-secondary words" length=200 %}
         {% endif %}
 
         {% if row.children %}
@@ -38,11 +38,10 @@ A row names its subject (`label`, `url`) only off the title's own page; `childre
           </details>
         {% endif %}
 
-        <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="dot-strip row-gap-2">
           {% comment %}An action federation never carried has nothing to open: nothing is offered, not a dead link.{% endcomment %}
           {% if row.note_url %}
             <a href="{{ row.note_url }}">{% translate "Open the post" %}</a>
-            <span class="text-secondary" aria-hidden="true">&middot;</span>
           {% endif %}
           {% include actions %}
         </div>

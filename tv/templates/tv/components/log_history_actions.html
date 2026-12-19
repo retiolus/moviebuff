@@ -3,7 +3,6 @@
 {% if row.removed %}
 {% elif row.kind == 'watch' %}
   <a href="{% url 'tv_edit_watch' row.id %}">{% translate "Edit" %}</a>
-  <span class="text-secondary" aria-hidden="true">&middot;</span>
   {% if row.asks %}
     <a class="link-danger" href="{% url 'tv_delete_watch' row.id %}">{% translate "Delete" %}…</a>
   {% else %}

@@ -34,7 +34,7 @@
             {% if entry.detail %}<span class="cal-code">{{ entry.detail }}</span>{% endif %}
         </span>
         {% comment %}Separators come from the stylesheet, so a title with no platform leaves no dangling dot.{% endcomment %}
-        <span class="cal-sub">
+        <span class="cal-sub dot-strip">
             <span class="cal-note">{{ entry.note }}</span>
             {% if entry.name %}<span>{{ entry.name }}</span>{% endif %}
             {% if entry.where %}<span>{{ entry.where }}</span>{% endif %}

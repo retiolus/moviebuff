@@ -333,6 +333,28 @@ a > .invisible { display: none; }
 
 a > .ellipsis::after { content: "…"; }
 
+/* Parts with a dot in the gap before each: a part starting a line has its dot outside the clip, so
+   a wrap never leaves one hanging. The clip reaches past the edges for focus rings. */
+.dot-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 1rem;
+    clip-path: inset(-0.25rem);
+}
+
+.dot-strip > * { position: relative; }
+
+.dot-strip > *::before {
+    content: "·";
+    content: "·" / "";
+    position: absolute;
+    inset-inline-end: 100%;
+    width: 1rem;
+    text-align: center;
+    color: var(--mb-ink-muted);
+}
+
 .long-text-fold > summary {
     color: var(--mb-link);
     font-weight: 600;

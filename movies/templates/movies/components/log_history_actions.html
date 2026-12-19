@@ -4,7 +4,6 @@
 {% if row.removed %}
 {% elif row.kind == 'watched' %}
   <a href="{% url 'edit_watched' row.id %}">{% translate "Edit" %}</a>
-  <span class="text-secondary" aria-hidden="true">&middot;</span>
   {% if row.asks %}
     <a class="link-danger" href="{% url 'retract_watched' row.id %}">{% translate "Delete" %}…</a>
   {% else %}
@@ -14,10 +13,10 @@
   {% endif %}
 {% else %}
   {% if row.asks %}
-    <a class="link-danger" href="{% url 'retract_watchlist' movie.id %}">{% translate "Delete" %}…</a>
+    <a class="link-danger" href="{% url 'retract_watchlist' movie.id %}">{% translate "Remove from watchlist" %}…</a>
   {% else %}
     <form method="post" action="{% url 'remove_watchlist' movie.id %}">{% csrf_token %}
-      <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+      <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Remove from watchlist" %}</button>
     </form>
   {% endif %}
 {% endif %}

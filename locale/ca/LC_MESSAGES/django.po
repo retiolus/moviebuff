@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 19:06+0100\n"
+"POT-Creation-Date: 2026-12-19 11:58+0100\n"
 "PO-Revision-Date: 2026-12-18 15:27+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -10016,6 +10016,11 @@ msgstr "Registra aquesta pel·lícula"
 msgid "Edit your log"
 msgstr "Edita el registre"
 
+#: movies/templates/movies/components/log_history_actions.html
+#: tv/templates/tv/components/log_history_actions.html
+msgid "Remove from watchlist"
+msgstr "Treu de la llista per veure"
+
 #: movies/templates/movies/components/remote_review_row.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/remote_review_row.html
@@ -11707,10 +11712,6 @@ msgstr[1] "%(counter)s episodis nous"
 #: tv/templates/tv/components/log_card.html
 msgid "Log in to track this, rate it and write a review."
 msgstr "Inicieu la sessió per fer-ne el seguiment, valorar-la i fer-ne una ressenya."
-
-#: tv/templates/tv/components/log_history_actions.html
-msgid "Remove from watchlist"
-msgstr "Treu de la llista per veure"
 
 #: tv/templates/tv/components/log_history_actions.html
 msgid "See what was watched"

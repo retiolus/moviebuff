@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 19:06+0100\n"
+"POT-Creation-Date: 2026-12-19 11:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10014,6 +10014,11 @@ msgstr ""
 msgid "Edit your log"
 msgstr ""
 
+#: movies/templates/movies/components/log_history_actions.html
+#: tv/templates/tv/components/log_history_actions.html
+msgid "Remove from watchlist"
+msgstr ""
+
 #: movies/templates/movies/components/remote_review_row.html
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/remote_review_row.html
@@ -11704,10 +11709,6 @@ msgstr[1] ""
 
 #: tv/templates/tv/components/log_card.html
 msgid "Log in to track this, rate it and write a review."
-msgstr ""
-
-#: tv/templates/tv/components/log_history_actions.html
-msgid "Remove from watchlist"
 msgstr ""
 
 #: tv/templates/tv/components/log_history_actions.html

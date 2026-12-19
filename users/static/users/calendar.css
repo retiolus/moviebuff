@@ -77,24 +77,10 @@
     color: var(--mb-ink-muted);
 }
 
-/* Every part opens with its dot, pulled into a strip that is clipped: a part starting a line
-   shows none, so a wrap never leaves a dot hanging. */
 .cal-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
     margin-top: 0.15rem;
-    margin-left: -1rem;
-    clip-path: inset(0 0 0 1rem);
     font-size: 0.8125rem;
     color: var(--mb-ink-muted);
-}
-
-.cal-sub > *::before {
-    content: "·";
-    display: inline-block;
-    width: 1rem;
-    text-align: center;
 }
 
 .cal-note { color: var(--mb-ink-strong); }
