@@ -1387,7 +1387,11 @@ class SeriesWriteTests(TestCase):
 
         # The list is the only place that progress is written down.
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19)
+        # Only a whole series is given up on.
         self.assertEqual(
+            TvProgress.objects.get(user=self.user, show=self.show).state, TvProgress.DROPPED
+        )
+        self.assertNotEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
             TvProgress.DROPPED,
         )

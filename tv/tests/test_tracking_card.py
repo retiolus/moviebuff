@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from moviebuff.shelf_rows import CORRECTION_WINDOW
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist, subject_field
 from tv.selectors import in_watchlist, progress_state
 from tv.services.progress import set_progress
 from tv.services.viewings import quick_watch, set_watched
@@ -69,14 +69,64 @@ class TrackingCardTests(TestCase):
         self.assertIn("state-dropped", body)
         self.assertIn("Resume watching", body)
         self.assertNotIn("Give up on it", body)
+        # A season reads as its series and takes the series back up, ticked under way or not.
+        url = reverse("tv_set_progress", args=["season", self.season.id])
+        for ticked in (False, True):
+            with self.subTest(ticked=ticked):
+                if ticked:
+                    quick_watch(self.user, self.season.episodes.get(episode_number=1))
+                    response = self.client.post(url, {"state": TvProgress.DROPPED})
+                    self.assertRedirects(response, self.season.get_absolute_url())
+                page = self.client.get(self.season.get_absolute_url()).content.decode()
+                self.assertIn("state-dropped", page)
+                self.assertIn("Resume watching", page)
+                self.assertNotIn("Start watching", page)
+                self.assertNotIn("Give up", page)
+
+                response = self.client.post(url, {"state": TvProgress.WATCHING})
+                self.assertRedirects(response, self.season.get_absolute_url())
+                self.assertEqual(progress_state(self.user, self.show), TvProgress.WATCHING)
 
     def test_a_watched_series_is_offered_no_run_to_be_in(self):
         # Watched is not a stage of a run; the only move left is to take it back.
         set_watched(self.user, self.show, episodes_watched=list(self.season.episodes.all()))
+        for subject in (self.show, self.season):
+            with self.subTest(level=subject_field(subject)):
+                body = self.client.get(subject.get_absolute_url()).content.decode()
+                self.assertIn("Remove from watched", body)
+                self.assertNotIn("Give up", body)
+                self.assertNotIn("Clear your tracking", body)
+
+    def test_a_series_marked_watched_but_not_ticked_through_can_be_given_up_on(self):
+        # Nothing known to be out under it is nothing ticked through.
+        unread = TvShow.objects.create(
+            tmdb_id=3, title="Unread", first_air_date=timezone.localdate()
+        )
+        set_watched(self.user, unread)
+        self.assertIn("Give up on it", self.client.get(unread.get_absolute_url()).content.decode())
+        # Claimed whole with nothing to pick, then one episode ticked of three.
+        set_watched(self.user, self.show, rating=3.5)
+        quick_watch(self.user, self.season.episodes.get(episode_number=1))
         body = self.card()
-        self.assertIn("Remove from watched", body)
+        self.assertIn("state-watched", body)
+        self.assertIn("Give up on it", body)
+        # Only a whole series is given up on, from a season's page too.
+        season_page = self.client.get(self.season.get_absolute_url()).content.decode()
+        self.assertIn("state-watched", season_page)
+        self.assertIn("Give up on the series", season_page)
+
+        url = reverse("tv_set_progress", args=["season", self.season.id])
+        response = self.client.post(url, {"state": TvProgress.DROPPED})
+        self.assertRedirects(response, self.season.get_absolute_url())
+        self.assertNotEqual(progress_state(self.user, self.season), TvProgress.DROPPED)
+        body = self.card()
+        self.assertIn("state-dropped", body)
+        self.assertIn("Resume watching", body)
         self.assertNotIn("Give up on it", body)
-        self.assertNotIn("Clear your tracking", body)
+        standing = TvProgress.objects.live().get(user=self.user, show=self.show)
+        self.assertIsNotNone(standing.activity)
+        viewing = TvWatch.objects.get(user=self.user, show=self.show)
+        self.assertEqual(viewing.rating, 3.5)
 
     def test_the_two_axes_are_two_chips_and_not_a_paragraph(self):
         set_progress(self.user, self.show, "watching")

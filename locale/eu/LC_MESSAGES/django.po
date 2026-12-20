@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 15:09+0100\n"
+"POT-Creation-Date: 2026-12-20 11:23+0100\n"
 "PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -12279,6 +12279,13 @@ msgstr "Jarraitu ikusten"
 #: tv/templates/tv/components/log_card.html
 msgid "Start watching"
 msgstr "Hasi ikusten"
+
+#: tv/templates/tv/components/log_card.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "gave up on a series"
+msgid "Give up on the series"
+msgstr "telesail bat ikusteari utzi dio"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Give up on it"

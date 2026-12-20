@@ -39,6 +39,11 @@ def set_progress(user, subject, state, *, visibility=None, source=SOURCE_MANUAL,
     return entry
 
 
+def given_up_on(subject):
+    """What giving up on ``subject`` gives up on: only ever a whole series."""
+    return subject.show if isinstance(subject, TvSeason) else subject
+
+
 def clear_progress(user, subject, *, forget=False):
     """Take back the standing ``user`` typed, leaving what their ticks still say.
 

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 15:09+0100\n"
+"POT-Creation-Date: 2026-12-20 11:23+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11719,6 +11719,10 @@ msgstr "Reprendre"
 #: tv/templates/tv/components/log_card.html
 msgid "Start watching"
 msgstr "Commencer à regarder"
+
+#: tv/templates/tv/components/log_card.html
+msgid "Give up on the series"
+msgstr "Abandonner la série"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Give up on it"

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-19 15:09+0100\n"
+"POT-Creation-Date: 2026-12-20 11:23+0100\n"
 "PO-Revision-Date: 2026-12-18 15:27+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -11742,6 +11742,13 @@ msgstr "Reprèn el visionat"
 #: tv/templates/tv/components/log_card.html
 msgid "Start watching"
 msgstr "Comença a veure-la"
+
+#: tv/templates/tv/components/log_card.html
+#, fuzzy
+#| msgctxt "what somebody did"
+#| msgid "gave up on a series"
+msgid "Give up on the series"
+msgstr "ha abandonat una sèrie"
 
 #: tv/templates/tv/components/log_card.html
 msgid "Give up on it"

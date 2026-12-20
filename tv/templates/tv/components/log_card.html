@@ -1,5 +1,5 @@
 {% load i18n lists_tags tv_tags %}
-{% comment %}A member's standing on a subject and the ways to change it. Reads level, subject_id, state, in_watchlist, watchlist_part, watchlist_title, watchlist_through, is_watched, not_out, own_log, own_rating, progress_watched, progress_total, new_episodes, history, and `_retract_flags` (watchlist_asks, progress_asks, watched_asks, progress_is_typed).{% endcomment %}
+{% comment %}A member's standing on a subject and the ways to change it. Reads level, subject_id, state, in_watchlist, watchlist_part, watchlist_title, watchlist_through, is_watched, may_give_up, not_out, own_log, own_rating, progress_watched, progress_total, new_episodes, history, and `_retract_flags` (watchlist_asks, progress_asks, watched_asks, progress_is_typed).{% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
     {% if not not_out or own_log %}{% url 'tv_mark_watched' level subject_id as log_url %}{% endif %}
@@ -44,28 +44,25 @@
                   <a class="dropdown-item" href="{% url 'tv_watch_again' level subject_id %}">
                     <i class="bi bi-calendar-plus" aria-hidden="true"></i>{% translate "Watched again" %}…
                   </a>
-                  {% if not is_watched %}<div class="dropdown-divider"></div>{% endif %}
+                  {% if not is_watched or may_give_up %}<div class="dropdown-divider"></div>{% endif %}
                 {% endif %}
-                {% if not is_watched %}
-                  {% if state != 'watching' %}
-                    <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
-                      <input type="hidden" name="state" value="watching">
-                      <button class="dropdown-item">
-                        <i class="bi bi-play-circle state-ink-watching" aria-hidden="true"></i>
-                        {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
-                      </button>
-                    </form>
-                  {% endif %}
-                  {% comment %}Only a run under way can be given up on.{% endcomment %}
-                  {% if state == 'watching' %}
-                    <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
-                      <input type="hidden" name="state" value="dropped">
-                      <button class="dropdown-item">
-                        <i class="bi bi-x-circle state-ink-dropped" aria-hidden="true"></i>
-                        {% translate "Give up on it" %}
-                      </button>
-                    </form>
-                  {% endif %}
+                {% if not is_watched and state != 'watching' %}
+                  <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
+                    <input type="hidden" name="state" value="watching">
+                    <button class="dropdown-item">
+                      <i class="bi bi-play-circle state-ink-watching" aria-hidden="true"></i>
+                      {% if state == 'dropped' %}{% translate "Resume watching" %}{% else %}{% translate "Start watching" %}{% endif %}
+                    </button>
+                  </form>
+                {% endif %}
+                {% if may_give_up %}
+                  <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
+                    <input type="hidden" name="state" value="dropped">
+                    <button class="dropdown-item">
+                      <i class="bi bi-x-circle state-ink-dropped" aria-hidden="true"></i>
+                      {% if level == 'season' %}{% translate "Give up on the series" %}{% else %}{% translate "Give up on it" %}{% endif %}
+                    </button>
+                  </form>
                 {% endif %}
 
                 {% comment %}`and` binds tighter than `or`: never draw a divider with nothing under it.{% endcomment %}

@@ -907,6 +907,18 @@ def show_progress(user, show):
     return _progress_and_total(user, show)
 
 
+def ticked_through(user, subject) -> bool:
+    """Whether the member ticked every episode out under a show or a season, one by one.
+
+    Nothing known to be out is not ticked through.
+    """
+    seasons = _seasons_under(user, subject)
+    if seasons is None:
+        return False
+    now = aired_by(seasons, timezone.localdate())
+    return bool(now.count) and _progress_under(user, now, None) >= now.count
+
+
 def progress_includes_specials(user):
     """Whether a member counts a show's specials in its progress (default no)."""
     profile = getattr(user, "userprofile", None) if user.is_authenticated else None

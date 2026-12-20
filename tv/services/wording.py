@@ -9,6 +9,7 @@ from django.utils.translation import npgettext_lazy, pgettext_lazy
 
 from fedi.models import FediActivity
 from fedi.services.tv import (
+    SHELF_STATE_TO_WIRE,
     SPELLED_OUT_SPANS,
     WATCH_STATE_FIELD,
     WATCHED_EPISODES_FIELD,
@@ -22,20 +23,20 @@ from moviebuff.shelf_rows import CORRECTION_WINDOW
 from moviebuff.visibility import sayable_in
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchSession
-from ..selectors import published_as, released_episodes_under
+from ..selectors import progress_state, published_as, released_episodes_under
 from .completion import finish_already_said
 from .sweeps import episodes_covered
 
 
 def watch_wire_state(watch):
-    """What a viewing says on the wire: finished, or as far as they have got.
+    """What a viewing says on the wire: finished, given up on, or as far as they have got.
 
-    An episode always travels as finished; a season or series as its count says, whoever it is for.
+    An episode always travels as finished; a season or series as its standing says, whoever for.
     """
     subject = watch.subject
     if subject is None or isinstance(subject, TvEpisode):
         return WIRE_COMPLETE
-    return WIRE_COMPLETE if is_watched(watch.user, subject) else WIRE_PROGRESS
+    return SHELF_STATE_TO_WIRE.get(progress_state(watch.user, subject), WIRE_PROGRESS)
 
 
 def is_watched(user, container, visibility=None) -> bool:
@@ -85,7 +86,7 @@ def episodes_named(viewing, picked=None) -> list[dict]:
 
     ``picked`` is the picker's ticks, ``None`` when none; a re-save keeps the note's episodes.
     """
-    if viewing.episode_id or watch_wire_state(viewing) != WIRE_PROGRESS:
+    if viewing.episode_id or watch_wire_state(viewing) == WIRE_COMPLETE:
         return []
     covered = episodes_covered(viewing, picked or ())
     if not covered and picked is None:

@@ -191,6 +191,16 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(said[first["id"]], "progress")
         self.assertEqual(sorted(said.values()), ["dropped", "progress"])
 
+    def test_a_series_given_up_on_after_it_was_claimed_stays_given_up_on_when_regraded(self):
+        set_watched(self.user, self.show, rating=3.5)
+        set_progress(self.user, self.show, TvProgress.DROPPED)
+        viewing = TvWatch.objects.get(user=self.user, show=self.show)
+
+        rewritten(viewing, rating=4.5)
+
+        viewing.refresh_from_db()
+        self.assertEqual(self.object_of(viewing.activity)["watchState"], "dropped")
+
     def test_the_two_axes_each_raise_a_note_of_their_own(self):
         set_watchlist(self.user, self.show)
         set_progress(self.user, self.show, TvProgress.WATCHING)

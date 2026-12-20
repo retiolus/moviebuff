@@ -78,6 +78,7 @@ from .selectors import (
     show_progress,
     subject_history,
     subject_reviews,
+    ticked_through,
     watch_diary,
     watched_episode_counts,
     watchlist_covers,
@@ -93,7 +94,7 @@ from .services.entries import (
     set_standing,
     tick,
 )
-from .services.progress import clear_progress
+from .services.progress import clear_progress, given_up_on
 from .services.removals import old_post_under, old_post_unticked, unmark_watched
 from .services.title_page import (
     episode_more_at,
@@ -195,7 +196,6 @@ def tv_show(request, show_id):
             "level": "show",
             "subject_id": show.id,
             "seasons": seasons,
-            "state": state,
             **_retract_flags(request.user, show),
             **_watchlist_context(request.user, show),
             "progress_watched": watched,
@@ -264,7 +264,6 @@ def tv_season(request, show_id, season_number):
             "episodes": episodes,
             "level": "season",
             "subject_id": season.id,
-            "state": state,
             **_retract_flags(request.user, season),
             **_watchlist_context(request.user, season),
             "progress_watched": watched,
@@ -355,13 +354,25 @@ def tv_set_progress(request, level, subject_id):
     # "Watching" and "Dropped" need a started run; clearing a standing stays open.
     form = TvProgressForm(request.POST)
     if form.is_valid():
+        state = form.cleaned_data["state"]
         try:
-            set_standing(request.user, subject, form.cleaned_data["state"])
+            set_standing(request.user, _standing_subject(request.user, subject, state), state)
         except NotOutYet:
             return _not_out_yet(request, subject)
     else:
         messages.error(request, _("That change could not be applied."))
     return redirect(_subject_url(subject))
+
+
+def _standing_subject(user, subject, state):
+    """What a standing asked for on ``subject`` is about: a season drops or resumes its series."""
+    if not isinstance(subject, TvSeason):
+        return subject
+    if state == TvProgress.DROPPED or (
+        state == TvProgress.WATCHING and progress_state(user, subject.show) == TvProgress.DROPPED
+    ):
+        return given_up_on(subject)
+    return subject
 
 
 @login_required
@@ -930,7 +941,12 @@ def _mark_context(user, subject, state, watched, total):
     # itself.
     is_watched = claims_whole(user, subject) or (not state and bool(total) and watched >= total)
     held = logged_watch(subject, user) if user.is_authenticated else None
+    series_state = progress_state(user, subject.show) if isinstance(subject, TvSeason) else state
+    if series_state == TvProgress.DROPPED and not is_watched:
+        # Only a whole series is given up on: a season left unfinished reads as its series.
+        state = series_state
     return {
+        "state": state,
         "mark_form": TvMarkWatchedForm(
             initial=_mark_initial(user, subject, held, may_be_finished=is_watched),
             reader=user,
@@ -940,9 +956,26 @@ def _mark_context(user, subject, state, watched, total):
         else None,
         "mark_children": mark_children(user, subject),
         "is_watched": is_watched,
+        "may_give_up": _may_give_up(user, subject, state, series_state, is_watched),
         "not_out": not may_be_logged(subject),
         "new_episodes": new_episodes_for(user, subject) if is_watched else 0,
     }
+
+
+def _may_give_up(user, subject, state, series_state, is_watched) -> bool:
+    """Whether the series under ``subject`` can be given up on from its page or a season's.
+
+    Only a whole series is given up on; one claimed watched but not ticked through still can be.
+    """
+    if isinstance(subject, TvEpisode) or not user.is_authenticated:
+        return False
+    if isinstance(subject, TvShow):
+        return not ticked_through(user, subject) if is_watched else state == TvProgress.WATCHING
+    if series_state == TvProgress.DROPPED:
+        return False
+    if TvProgress.WATCHING in (state, series_state):
+        return True
+    return series_state == TvProgress.WATCHED and not ticked_through(user, subject.show)
 
 
 def mark_children(user, subject):

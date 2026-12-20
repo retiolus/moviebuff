@@ -28,7 +28,7 @@ from tv.models import (
 from tv.services.catalogue import ensure_season
 from tv.services.completion import last_episode_seen
 from tv.services.entries import log_viewing
-from tv.services.progress import is_finished, set_progress
+from tv.services.progress import given_up_on, is_finished, set_progress
 from tv.services.removals import viewings_under
 from tv.services.viewings import has_aired, may_be_logged, set_watched, tick_episodes
 from tv.services.watchlist import set_watchlist
@@ -319,6 +319,8 @@ def _put_on_shelf(user, subject, shelf, source) -> bool:
 
     Only a standing the member *typed* blocks the fact axis, not a counted one.
     """
+    if shelf == DROPPED:
+        subject = given_up_on(subject)
     field = "show" if isinstance(subject, TvShow) else "season"
     if shelf == WATCHLIST:
         if TvWatchlist.objects.live().filter(user=user, **{field: subject}).exists():
@@ -328,8 +330,9 @@ def _put_on_shelf(user, subject, shelf, source) -> bool:
     standing = TvProgress.objects.live().filter(user=user, **{field: subject})
     if standing.filter(derived=False).exists():
         return False
-    if shelf == WATCHING and standing.filter(state=TvProgress.WATCHED).exists():
-        # Every episode is already ticked: a row saying only "under way" must not take that back.
+    if shelf in (WATCHING, DROPPED) and standing.filter(state=TvProgress.WATCHED).exists():
+        # Every episode is already ticked: a row saying "under way" or "given up" must not take that
+        # back.
         return False
     set_progress(user, subject, shelf, source=source, sent=False)
     return True
