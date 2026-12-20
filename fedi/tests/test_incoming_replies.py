@@ -8,6 +8,8 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from fedi.models import FediActivity, FediReply
+from fedi.selectors import reply_counts
+from fedi.services.replies import post_reply
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
 from fedi.views import inbox
@@ -115,19 +117,36 @@ class IncomingReplyTests(TestCase):
         self.assertNotContains(page, "Partial conversation")
 
     def test_an_answer_to_an_answer_hangs_from_it(self):
-        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
-        self.deliver(
-            self.reply_activity(
-                "https://mamot.example/notes/2",
-                "https://mamot.example/notes/1",
-                "moi aussi",
-            )
-        )
+        signer = {**actor_doc(), "inbox": f"{STRANGER}/inbox"}
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID), signer=signer)
+        theirs = FediReply.objects.get()
+        bob = get_user_model().objects.create_user(username="bob", password="pwd")
+        ours = post_reply(bob.fediactor, NOTE_ID, "Mine too.", parent_reply=theirs)
+        # An answer of ours is a note of its own too: answering it continues the thread.
+        for ap_id, answered in (
+            ("https://mamot.example/notes/2", theirs.ap_id),
+            ("https://mamot.example/notes/3", ours.ap_id),
+        ):
+            self.deliver(self.reply_activity(ap_id, answered, f"About {ap_id[-1]}."), signer=signer)
 
-        nested = FediReply.objects.get(ap_id="https://mamot.example/notes/2")
-        self.assertEqual(nested.parent_note_id, NOTE_ID)
-        self.assertEqual(nested.parent_reply.ap_id, "https://mamot.example/notes/1")
-        self.assertEqual(nested.depth, 2)
+            nested = FediReply.objects.get(ap_id=ap_id)
+            self.assertEqual(nested.parent_note_id, NOTE_ID)
+            self.assertEqual(nested.parent_reply.ap_id, answered)
+            self.assertEqual(nested.depth, FediReply.objects.get(ap_id=answered).depth + 1)
+
+        # Bob's erasure reaches the server that answered him.
+        self.assertTrue(bob.fediactor.addressed_inboxes.filter(inbox=f"{STRANGER}/inbox").exists())
+        self.assertEqual(reply_counts([NOTE_ID, ours.ap_id]), {NOTE_ID: 4, ours.ap_id: 1})
+        self.client.force_login(self.user)
+        for page, count in ((NOTE_ID, "4 replies"), (ours.ap_id, "1 reply")):
+            with self.subTest(page=page):
+                response = self.client.get(reverse("note_object", args=[page.rsplit("/", 1)[-1]]))
+                self.assertContains(response, "About 3.")
+                self.assertContains(response, count)
+                # Answering from the page redraws that page's part of the thread.
+                self.assertContains(
+                    response, f'<input type="hidden" name="note_id" value="{page}">', html=True
+                )
 
     def test_a_conversation_we_are_not_part_of_is_not_ours_to_keep(self):
         self.deliver(

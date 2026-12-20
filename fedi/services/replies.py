@@ -140,17 +140,27 @@ def _published_at(value):
     return peer_moment(value) or timezone.now()
 
 
+def thread_of_note(note_id: str) -> tuple[str, FediReply | None]:
+    """Return the thread a note's answers sit in, and the answer the note is there, if it is one.
+
+    An answer of ours is a note of its own and a row in the thread it answers: answers to it
+    continue that thread, as Mastodon reads a conversation through ``inReplyTo``.
+    """
+    held = FediReply.objects.filter(ap_id=note_id).first() if note_id else None
+    return (held.parent_note_id, held) if held is not None else (note_id, None)
+
+
 def _thread_of(in_reply_to: str):
     """Return the note this answers and where in its thread the answer sits.
 
-    Two shapes count: an answer to one of our notes, and an answer to an answer we hold.
+    An answer joins the thread of what it answers; only a note of ours that is no answer opens one.
     """
+    thread, above = thread_of_note(in_reply_to)
+    if above is not None:
+        return above.parent, thread, above, (above.depth or 1) + 1
     parent = local_note_activity(in_reply_to)
     if parent is not None:
         return parent, in_reply_to, None, 1
-    above = FediReply.objects.filter(ap_id=in_reply_to).first()
-    if above is not None:
-        return above.parent, above.parent_note_id, above, (above.depth or 1) + 1
     return None, "", None, 0
 
 
@@ -222,6 +232,10 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
     )
     if parent is not None:
         remember_reactor(parent.actor, author)
+    # The member answered keeps a copy elsewhere too: their erasure reaches that server.
+    if parent_reply is not None and is_local_iri(parent_reply.author_actor_id):
+        for answered in FediActor.objects.filter(actor_id=parent_reply.author_actor_id):
+            remember_reactor(answered, author)
     # The same answer reaches each member it names through the shared inbox: only new words edit.
     if not created and held is not None and held != obj:
         # The text above is already the current one; what is recorded here is that it moved. An
@@ -280,12 +294,9 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     if _not_theirs(ap_id, remote_actor.id, obj):
         return None
 
-    above = FediReply.objects.filter(ap_id=in_reply_to).first()
-    if above is not None:
-        parent, parent_note_id, depth = above.parent, above.parent_note_id, (above.depth or 1) + 1
-    else:
-        parent = local_note_activity(in_reply_to)
-        if parent is None and not _post_here(in_reply_to):
+    parent, parent_note_id, above, depth = _thread_of(in_reply_to)
+    if not parent_note_id:
+        if not _post_here(in_reply_to):
             # A conversation we hold no part of: the answer keeps its own card (see
             # :mod:`fedi.answers`).
             return None
@@ -354,6 +365,14 @@ def post_reply(
 
     from .reactions import author_of, known_post, minted_id, reply_cap
 
+    if parent_reply is None:
+        thread, held = thread_of_note(parent_note_id)
+        # An answer of ours is answered as itself: whether it may be read, and by whom, goes by it.
+        if held is not None and (held.deleted_at or not known_post(parent_note_id, reader=actor)):
+            return None
+        parent_note_id, parent_reply = thread, held
+    else:
+        parent_note_id = parent_reply.parent_note_id
     post = known_post(parent_note_id, reader=actor)
     if post is None:
         return None

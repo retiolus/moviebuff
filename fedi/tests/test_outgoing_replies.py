@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.audience import AS_PUBLIC
 from fedi.models import FediActivity, FediActor, FediRemoteActivity, FediRemoteActor, FediReply
@@ -131,6 +132,20 @@ class PostReplyTests(TestCase):
 
     def test_a_post_this_server_never_saw_cannot_be_answered(self):
         self.assertIsNone(post_reply(self.actor, "https://elsewhere.example/notes/1", "hello"))
+
+    def test_answering_an_answer_of_ours_continues_its_thread_while_it_stands(self):
+        mine = post_reply(self.actor, self.note_id, "first")
+        carol = FediActor.objects.get(
+            user=get_user_model().objects.create_user(username="carol", password="pwd")
+        )
+
+        theirs = post_reply(carol, mine.ap_id, "second")
+
+        self.assertEqual(
+            (theirs.parent_note_id, theirs.parent_reply, theirs.depth), (self.note_id, mine, 2)
+        )
+        FediReply.objects.filter(pk=mine.pk).update(deleted_at=timezone.now())
+        self.assertIsNone(post_reply(carol, mine.ap_id, "third"))
 
     def test_an_answer_reaches_the_feeds_naming_the_post_it_answers(self):
         with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):

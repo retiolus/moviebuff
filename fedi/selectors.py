@@ -644,6 +644,19 @@ def _reading(reader, viewer_actor):
     return viewer_actor if reader is AS_VIEWER else reader
 
 
+def _answers_under(replies: QuerySet, ids) -> tuple[QuerySet, QuerySet]:
+    """Live answers to those posts, each with the post it sits ``under``: twice, as an answer to
+    an answer of ours on the page is under both.
+
+    A post opening a thread holds the whole thread; an answer, those written to it.
+    """
+    live = replies.filter(deleted_at__isnull=True)
+    return (
+        live.filter(parent_note_id__in=ids).annotate(under=F("parent_note_id")),
+        live.filter(parent_reply__ap_id__in=ids).annotate(under=F("parent_reply__ap_id")),
+    )
+
+
 def replies_under(
     note_ids, viewer_actor=None, limit: int = REPLY_PREVIEW, *, reader=AS_VIEWER
 ) -> dict:
@@ -656,21 +669,23 @@ def replies_under(
         return {}
     newest = Window(
         RowNumber(),
-        partition_by=[F("parent_note_id")],
+        partition_by=[F("under")],
         order_by=[F("published").desc(), F("id").desc()],
     )
-    rows = list(
-        FediReply.objects.readable_by(_reading(reader, viewer_actor))
-        .filter(parent_note_id__in=ids, deleted_at__isnull=True)
-        .exclude(ap_id__in=ids)
+    rows = [
+        reply
+        for answers in _answers_under(
+            FediReply.objects.readable_by(_reading(reader, viewer_actor)), ids
+        )
+        for reply in answers.exclude(ap_id__in=ids)
         .annotate(rank=newest)
         .filter(rank__lte=limit)
-        .order_by("parent_note_id", "published", "id")
-    )
+        .order_by("under", "published", "id")
+    ]
     strip_replies(rows, viewer_actor)
     under: dict = {}
     for reply in rows:
-        under.setdefault(reply.parent_note_id, []).append(reply)
+        under.setdefault(reply.under, []).append(reply)
     return under
 
 
@@ -731,13 +746,12 @@ def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
     wanted = {note_id for note_id in note_ids if note_id}
     if not wanted:
         return {}
-    counted = (
-        FediReply.objects.readable_by(viewer_actor)
-        .filter(parent_note_id__in=wanted, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(n=Count("id"))
-    )
-    return _tallied(counted, "parent_note_id")
+    counts: dict[str, int] = {}
+    for answers in _answers_under(FediReply.objects.readable_by(viewer_actor), wanted):
+        tally = _tallied(answers.values("under").annotate(n=Count("id")), "under")
+        for note_id, n in tally.items():
+            counts[note_id] = counts.get(note_id, 0) + n
+    return counts
 
 
 # What a row shows for a post nobody touched, or a viewing that published none.

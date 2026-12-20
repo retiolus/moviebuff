@@ -18,6 +18,7 @@
 - A movie given up on NeoDB shows as dropped on its post.
 - Following a member from Mastodon no longer fills your home feed with their older posts.
 - The post a reply answers is shown whole above it, not folded behind Read more.
+- Answers to a member's reply show in the thread it belongs to.
 - A click anywhere on a review of a movie or series opens it, as on a feed post.
 - A list's preview opens the list, posters included.
 - A Plex series named with its year in brackets is found when importing.

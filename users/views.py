@@ -5,7 +5,6 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Count
 from django.db.models.functions import Coalesce
 from django.http import (
     Http404,
@@ -41,6 +40,7 @@ from fedi.selectors import (
     reactions_for,
     relations_of,
     replies_under,
+    reply_counts,
 )
 from fedi.services.domains import is_suspended
 from fedi.services.notes import take_down_post
@@ -326,13 +326,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     movie_ids = {mid for _, _, mid in notes if mid}
     note_ids = [obj["id"] for _, obj, _ in notes if obj.get("id")]
     movies = Movie.objects.in_bulk(movie_ids)
-    reply_counts = {
-        r["parent_note_id"]: r["c"]
-        for r in FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-        .values("parent_note_id")
-        .annotate(c=Count("id"))
-    }
+    counts = reply_counts(note_ids, actor_of(request.user))
 
     owner = getattr(actor, "user", None)
     owner_profile = getattr(owner, "userprofile", None)
@@ -352,7 +346,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
                 obj,
                 movie=movies.get(mid),
                 created=act["created_at"],
-                replies=reply_counts.get(obj.get("id"), 0),
+                replies=counts.get(obj.get("id"), 0),
                 thread=threads.get(obj.get("id")),
                 visibility=act["visibility"],
                 author=author,

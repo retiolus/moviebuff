@@ -67,6 +67,7 @@ from fedi.selectors import (
     readable_posts,
     relations_of,
     replies_under,
+    reply_counts,
     shared_rows,
     standing_post,
     strip_replies,
@@ -158,7 +159,13 @@ from .services.notes import note_document
 from .services.reactions import NotOpenToAll, known_post, put_reaction, take_reaction
 from .services.readers import read_again
 from .services.remote_sync import actor_defaults, sync_is_due
-from .services.replies import AnswerTooWide, local_note_activity, post_reply, withdraw_reply
+from .services.replies import (
+    AnswerTooWide,
+    local_note_activity,
+    post_reply,
+    thread_of_note,
+    withdraw_reply,
+)
 from .services.standings import shelf_items
 from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
@@ -354,13 +361,7 @@ def _read_page_of_notes(
     return _PageOfNotes(
         movies=Movie.objects.in_bulk(note_movies.values()),
         note_movies=note_movies,
-        reply_counts={
-            r["parent_note_id"]: r["c"]
-            for r in FediReply.objects.readable_by(reader)
-            .filter(parent_note_id__in=note_ids, deleted_at__isnull=True)
-            .values("parent_note_id")
-            .annotate(c=Count("id"))
-        },
+        reply_counts=reply_counts(note_ids, reader),
         threads=read_each_note(lambda ids: replies_under(ids, viewer, reader=reader), note_ids)
         if threads
         else {},
@@ -1652,9 +1653,7 @@ def _action_bar(request, note_id: str, actor, *, oob: bool = False):
     post = {
         "note_id": note_id,
         "permalink": _page_here_for(note_id),
-        "replies": FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count(),
+        "replies": reply_counts([note_id], actor_of(request.user)).get(note_id, 0),
         **tally,
     }
     return render(
@@ -1806,9 +1805,7 @@ def _thread_swap(request, note_id: str, actor, reply):
         **note_addresses(post, _page_here_for(note_id)),
         "thread": shown,
         "thread_next": next_page,
-        "replies": FediReply.objects.readable_by(reader)
-        .filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count(),
+        "replies": reply_counts([note_id], reader).get(note_id, 0),
     }
     # Folded over a post past the reader, but open: they just answered in it.
     about = build_card(post)
@@ -1869,7 +1866,7 @@ def _answered_reply(reply_id, note_id: str, actor):
         return None
     answered = (
         FediReply.objects.readable_by(actor)
-        .filter(id=reply_id, parent_note_id=note_id, deleted_at__isnull=True)
+        .filter(id=reply_id, parent_note_id=thread_of_note(note_id)[0], deleted_at__isnull=True)
         .first()
     )
     if answered is None:
@@ -1880,11 +1877,13 @@ def _answered_reply(reply_id, note_id: str, actor):
 def _reply_tree(note_id: str, viewer, *, reader, reaches_out: bool) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
-    An orphan shows at the root; a removed one is drawn as removed.
+    An orphan shows at the root; a removed one is drawn as removed. An answer shows what sits below
+    it in the thread it belongs to.
     """
+    thread, answer = thread_of_note(note_id)
     replies = list(
         FediReply.objects.readable_by(reader, removed_too=True)
-        .filter(parent_note_id=note_id, deleted_at__isnull=True)
+        .filter(parent_note_id=thread, deleted_at__isnull=True)
         .select_related("parent_reply")
         .order_by("published", "id")
     )
@@ -1906,7 +1905,10 @@ def _reply_tree(note_id: str, viewer, *, reader, reaches_out: bool) -> list:
             parent.child_nodes.append(reply)
         else:
             roots.append(reply)
-    return roots
+    if answer is None:
+        return roots
+    node = nodes_by_id.get(answer.pk)
+    return node.child_nodes if node else [r for r in roots if r.parent_reply_id == answer.pk]
 
 
 def _thread_asked_for(request) -> int:
@@ -2074,11 +2076,7 @@ def note_object(request, note_uuid):
     if not movie:
         mid = _movie_id_from_links(obj)
         movie = Movie.objects.filter(id=mid).first() if mid else None
-    reply_count = (
-        FediReply.objects.readable_by(actor_of(request.user))
-        .filter(parent_note_id=note_id, deleted_at__isnull=True)
-        .count()
-    )
+    reply_count = reply_counts([note_id], actor_of(request.user)).get(note_id, 0)
     rows, next_page = _thread_page(
         note_id,
         acting_actor(request),

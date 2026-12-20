@@ -62,7 +62,7 @@ Two columns however deep: `flatten_thread` caps the level and names whoever was 
         {% include 'moviebuff/partials/reply_actions.html' with reply=reply here=here reply_to=reply_to %}
 
         {% if not reply_to and answers_here %}
-            {% include 'moviebuff/partials/activity_compose.html' with note_id=reply.parent_note_id parent_reply=reply.id toggle_id="say-r"|add:rid field_id="said-r"|add:rid here=here full=True target="closest .activity-thread" said="" error="" choices=reply.reactions.reply_choices chosen=reply.reactions.reply_default %}
+            {% include 'moviebuff/partials/activity_compose.html' with note_id=card.note_id|default:reply.parent_note_id parent_reply=reply.id toggle_id="say-r"|add:rid field_id="said-r"|add:rid here=here full=True target="closest .activity-thread" said="" error="" choices=reply.reactions.reply_choices chosen=reply.reactions.reply_default %}
         {% endif %}
     </div>
 </li>
