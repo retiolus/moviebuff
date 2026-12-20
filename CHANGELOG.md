@@ -22,6 +22,7 @@
 - Your name at the top of the account menu leads to your profile.
 - The deployment guide says what building the Jellyfin plugin needs.
 - A series marked watched but not seen to the end can be given up on.
+- An episode can be removed from watched on its own page.
 
 ## 0.6.3 — 2026-12-15
 

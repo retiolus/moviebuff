@@ -198,6 +198,31 @@ class OneRuleTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
         self.assertFalse(TvProgress.objects.live().filter(user=self.user, derived=False))
 
+    @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+    def test_the_episode_page_offers_it_by_the_same_rule(self):
+        quick_watch(self.user, self.episode)
+        fresh = self.ticked().get()
+        page = self.client.get(self.episode.get_absolute_url())
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(self.url)
+
+        set_watched(self.user, self.episode)
+        posted_long_ago(self.ticked().get())
+        old = self.client.get(self.episode.get_absolute_url())
+
+        self.assertContains(page, f'<form method="post" action="{self.url}">')
+        self.assertFalse(TvWatch.all_viewings.filter(pk=fresh.pk).exists())
+        self.assertTrue(FediActivity.objects.filter(type="Delete").exists())
+        self.assertContains(old, f'href="{self.url}"')
+        self.assertNotContains(old, f'action="{self.url}"')
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_the_episode_page_offers_no_removal_of_another_member_s_viewing(self):
+        bob = get_user_model().objects.create_user("bob", password="pwd")
+        quick_watch(bob, self.episode)
+
+        self.assertNotContains(self.client.get(self.episode.get_absolute_url()), self.url)
+
     def test_an_old_viewing_in_the_history_is_asked_about(self):
         set_watched(self.user, self.episode)
         watch = posted_long_ago(self.ticked().get())

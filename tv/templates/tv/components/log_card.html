@@ -158,6 +158,14 @@
               {% endif %}
               <a class="btn btn-outline-secondary btn-sm flex-fill" href="{% url 'tv_watch_again' level subject_id %}">{% translate "Watched again" %}…</a>
             </div>
+            {% if watched_asks %}
+              <a class="btn btn-outline-danger btn-sm" href="{% url 'tv_unmark_watched' level subject_id %}">{% translate "Remove from watched" %}…</a>
+            {% else %}
+              <form method="post" action="{% url 'tv_unmark_watched' level subject_id %}">
+                {% csrf_token %}
+                <button class="btn btn-outline-danger btn-sm w-100">{% translate "Remove from watched" %}</button>
+              </form>
+            {% endif %}
           {% endif %}
         {% endif %}
       </div>
