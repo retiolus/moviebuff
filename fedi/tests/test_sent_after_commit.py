@@ -3,10 +3,12 @@
 import uuid
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.db import transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from fedi.audience import AS_PUBLIC
 from fedi.models import (
+    FediActivity,
     FediDelivery,
     FediFollower,
     FediReaction,
@@ -16,6 +18,7 @@ from fedi.models import (
 from fedi.services.notes import take_down_post
 from fedi.services.reactions import put_reaction
 from fedi.services.replies import post_reply, withdraw_reply
+from fedi.utils import fan_out_after_commit
 from notifications.tests.harness import a_member, a_post
 
 PEER_HOST = "peer.example"
@@ -104,3 +107,88 @@ class SentAfterCommitTests(TestCase):
         self.assert_sent_after_commit(
             lambda: take_down_post(self.actor, note_id, publish=True), told=[]
         )
+
+
+def an_activity(actor, n: int) -> FediActivity:
+    ap_id = f"https://example.com/activities/{n}"
+    return FediActivity.objects.create(
+        actor=actor, ap_id=ap_id, type="Create", payload={"id": ap_id, "type": "Create"}
+    )
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class OneFanoutPerCommitTests(TestCase):
+    """An activity written several times before its commit is fanned out once, as it stands."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor = a_member("alice").fediactor
+        cls.a = an_activity(cls.actor, 1)
+        cls.b = an_activity(cls.actor, 2)
+
+    def fanned(self, gesture) -> list[FediActivity]:
+        with (
+            patch("fedi.utils.enqueue_fanout") as fanout,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            gesture()
+        return [call.args[0] for call in fanout.call_args_list]
+
+    def test_each_activity_goes_once_however_often_it_was_written(self):
+        def gesture():
+            fan_out_after_commit(self.a)
+            fan_out_after_commit(self.b)
+            fan_out_after_commit(self.a)
+
+        self.assertEqual(self.fanned(gesture), [self.a, self.b])
+
+    def test_a_write_rolled_back_with_its_savepoint_leaves_the_others_to_go(self):
+        def rolled_back():
+            with transaction.atomic():
+                fan_out_after_commit(self.a)
+                transaction.set_rollback(True)
+
+        def later_undone():
+            fan_out_after_commit(self.a)
+            rolled_back()
+
+        def earlier_undone():
+            rolled_back()
+            fan_out_after_commit(self.a)
+
+        for gesture in (later_undone, earlier_undone):
+            with self.subTest(gesture=gesture.__name__):
+                self.assertEqual(self.fanned(gesture), [self.a])
+
+    def test_the_next_transaction_sends_it_again(self):
+        first = self.fanned(lambda: fan_out_after_commit(self.a))
+
+        self.assertEqual(first + self.fanned(lambda: fan_out_after_commit(self.a)), [self.a] * 2)
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class OneFanoutPerRealCommitTests(TransactionTestCase):
+    def setUp(self):
+        actor = a_member("alice").fediactor
+        self.a = an_activity(actor, 1)
+        self.b = an_activity(actor, 2)
+        fanout = patch("fedi.utils.enqueue_fanout")
+        self.fanout = fanout.start()
+        self.addCleanup(fanout.stop)
+
+    def fanned(self) -> list[FediActivity]:
+        return [call.args[0] for call in self.fanout.call_args_list]
+
+    def test_a_commit_sends_each_activity_once(self):
+        with transaction.atomic():
+            fan_out_after_commit(self.a)
+            fan_out_after_commit(self.b)
+            fan_out_after_commit(self.a)
+
+        self.assertEqual(self.fanned(), [self.a, self.b])
+
+    def test_without_a_transaction_each_write_is_sent(self):
+        fan_out_after_commit(self.a)
+        fan_out_after_commit(self.a)
+
+        self.assertEqual(self.fanned(), [self.a, self.a])

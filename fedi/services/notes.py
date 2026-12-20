@@ -6,6 +6,7 @@ Mastodon drops a body without a context, so it is part of the note (``AP_CONTEXT
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import partial
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models, transaction
@@ -25,6 +26,7 @@ from fedi.utils import (
     may_deliver,
     new_activity_id,
     normalize_ap_id,
+    once_after_commit,
 )
 from fedi.utils_remote import is_local_iri
 from moviebuff.sensitive_titles import is_explicit
@@ -196,12 +198,10 @@ def tell_the_mentioned(act: FediActivity, *, before: Iterable[str] = ()) -> None
     named = mentioned_by(note)
     # One kept apart since the last version reads none of the edit.
     before = [address for address in before if not kept_apart(act.actor, address)]
-    if act.type == "Update":
-        fresh = [address for address in named if address not in before]
-        tell_the_named(
-            act.actor, fresh, as_first_sight(act.payload, act.ap_id), followers_reached=True
-        )
-    tell_the_named(act.actor, [*named, *before], act.payload, followers_reached=True)
+    once_after_commit(
+        ("mentioned", act.pk),
+        partial(_tell_the_mentioned_as_committed, act.pk, before, new=act.type == "Create"),
+    )
 
     from notifications import services as notify
 
@@ -212,6 +212,27 @@ def tell_the_mentioned(act: FediActivity, *, before: Iterable[str] = ()) -> None
     for address in before:
         if is_local_iri(address) and address not in named:
             notify.unmentioned(notify.user_behind(address), note.get("id") or "")
+
+
+def _tell_the_mentioned_as_committed(activity_pk: int, before: list[str], *, new: bool) -> None:
+    """Send the accounts it names the post as it stands at the commit, once a gesture."""
+    act = FediActivity.objects.select_related("actor").filter(pk=activity_pk).first()
+    # Taken down or kept to its author since: its withdrawal tells whoever must hear.
+    if (
+        act is None
+        or act.type not in ("Create", "Update")
+        or act.backfilled
+        or act.visibility == Visibility.DIRECT
+    ):
+        return
+    named = mentioned_by(act.payload.get("object"))
+    first_sight = as_first_sight(act.payload, act.ap_id)
+    if new:
+        tell_the_named(act.actor, named, first_sight, followers_reached=True)
+        return
+    fresh = [address for address in named if address not in before]
+    tell_the_named(act.actor, fresh, first_sight, followers_reached=True)
+    tell_the_named(act.actor, [*named, *before], act.payload, followers_reached=True)
 
 
 def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:

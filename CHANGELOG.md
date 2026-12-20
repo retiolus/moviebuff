@@ -25,6 +25,7 @@
 - An episode can be removed from watched on its own page.
 - Marking a series or season watched with nothing ticked asks what you watched instead of logging a viewing.
 - Saving a series keeps a season watched in full whose release date moved later.
+- Marking a season or series watched sends its post once to each follower and mentioned account.
 
 ## 0.6.3 — 2026-12-15
 

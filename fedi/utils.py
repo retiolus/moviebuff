@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import formatdate, parsedate_to_datetime
+from functools import partial
 from typing import NamedTuple
 from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 
@@ -1725,9 +1726,44 @@ def may_deliver(user: AbstractBaseUser) -> bool:
     return bool(settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled)
 
 
+class _OnceAfterCommit:
+    """A commit hook that does nothing when an earlier one of the same commit and key ran."""
+
+    def __init__(self, key: tuple, func: Callable[[], None], earlier: "list[_OnceAfterCommit]"):
+        self.key = key
+        self.func = func
+        self.earlier = earlier
+        self.ran = False
+
+    def __call__(self) -> None:
+        self.ran = True
+        # One rolled back with its savepoint never runs, and leaves the send to this one.
+        if not any(hook.ran for hook in self.earlier):
+            self.func()
+
+
+def once_after_commit(key: tuple, func: Callable[[], None]) -> None:
+    """Run ``func`` once the transaction commits, unless an earlier ``key`` of it runs first."""
+    earlier = [
+        hook
+        for _, hook, *_ in transaction.get_connection().run_on_commit
+        if isinstance(hook, _OnceAfterCommit) and hook.key == key and not hook.ran
+    ]
+    transaction.on_commit(_OnceAfterCommit(key, func, earlier))
+
+
 def fan_out_after_commit(activity: FediActivity) -> None:
-    """Fan ``activity`` out once the transaction writing it commits; a rollback sends nothing."""
-    transaction.on_commit(lambda: enqueue_fanout(activity))
+    """Fan ``activity`` out once the transaction writing it commits; a rollback sends nothing.
+
+    Written again before the commit, it goes out once, as it then stands.
+    """
+    once_after_commit(("fanout", activity.pk), partial(_fan_out_as_committed, activity.pk))
+
+
+def _fan_out_as_committed(activity_pk: int) -> None:
+    activity = FediActivity.objects.filter(pk=activity_pk).first()
+    if activity is not None:
+        enqueue_fanout(activity)
 
 
 def enqueue_fanout(activity: FediActivity) -> int:

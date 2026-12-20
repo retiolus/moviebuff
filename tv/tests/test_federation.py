@@ -1,6 +1,7 @@
 """A TV entry federates the way a film does."""
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -9,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.cards import build_card
-from fedi.models import FediActivity, FediRemoteActor
+from fedi.models import FediActivity, FediFollower, FediRemoteActor
 from fedi.services.remote_sync import _store
 from fedi.services.standings import absorb_removal
 from fedi.services.tv import (
@@ -17,6 +18,7 @@ from fedi.services.tv import (
     tv_subject_label,
     upsert_remote_tv_review,
 )
+from fedi.tasks import deliver_activity
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import (
     FediRemoteTvReview,
@@ -773,12 +775,42 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(standing.ap_object_id, "")
 
 
-@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    TIME_ZONE="Europe/Paris",
+)
 class TvFanoutGateTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("bob", password="pwd")
         cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        aired = timezone.localdate() - timedelta(days=60)
+        cls.season = TvSeason.objects.create(
+            show=cls.show, season_number=1, episode_count=3, air_date=aired
+        )
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n, air_date=aired)
+            for n in (1, 2, 3)
+        ]
+        cls.follower = FediFollower.objects.create(
+            actor=cls.user.fediactor,
+            remote_actor_id="https://peer.example/users/carol",
+            inbox="https://peer.example/users/carol/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+
+    def sends(self, gesture) -> list[tuple[int, int]]:
+        """Run ``gesture`` to its commit: one (activity, follower) pair per send it queued."""
+        with (
+            patch("fedi.tasks.deliver_activity.delay") as queued,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            gesture()
+        return [call.args[:2] for call in queued.call_args_list]
+
+    def post(self, name, level, subject, **data):
+        return lambda: self.client.post(reverse(name, args=[level, subject.id]), data)
 
     def test_a_viewing_is_fanned_out(self):
         with (
@@ -787,6 +819,54 @@ class TvFanoutGateTests(TestCase):
         ):
             set_watched(self.user, self.show)
         fanout.assert_called_once()
+
+    def test_a_gesture_sends_its_activity_once_to_each_inbox(self):
+        self.client.force_login(self.user)
+        evening = timezone.now() - timedelta(hours=3)
+        with patch("django.utils.timezone.now", return_value=evening):
+            for episode in self.episodes:
+                self.sends(self.post("tv_quick_watch", "episode", episode))
+        graded = {"rating": "4.0", "visibility": "public", "date_order": "ymd"}
+        that_day = timezone.localtime(evening).date()
+        self.sends(
+            self.post("tv_log", "season", self.season, watched_date=that_day.isoformat(), **graded)
+        )
+        the_day_before = (that_day - timedelta(days=1)).isoformat()
+
+        for level, subject, picked in (
+            ("season", self.season, {"episode": [e.id for e in self.episodes]}),
+            ("show", self.show, {"season": [self.season.season_number]}),
+        ):
+            with self.subTest(level=level):
+                sent = self.sends(
+                    self.post(
+                        "tv_mark_watched",
+                        level,
+                        subject,
+                        watched_date=the_day_before,
+                        **graded,
+                        **picked,
+                    )
+                )
+
+                graded_note = subject.watches.get(user=self.user, rating=4.0).activity_id
+                self.assertEqual(sent, [(graded_note, self.follower.pk)])
+
+    def test_a_note_rewritten_after_it_reached_a_peer_reaches_it_again(self):
+        the_day_before = timezone.now() - timedelta(days=1)
+        answered = SimpleNamespace(status_code=202, text="")
+
+        with patch("fedi.tasks.post_activity", return_value=answered) as posted:
+            for gesture in (
+                lambda: set_watched(self.user, self.show),
+                lambda: set_watched(self.user, self.show, watched_date=the_day_before),
+            ):
+                for activity_id, follower_id in self.sends(gesture):
+                    deliver_activity(activity_id, follower_id)
+
+        self.assertEqual(
+            [call.args[2]["type"] for call in posted.call_args_list], ["Create", "Update"]
+        )
 
 
 @override_settings(

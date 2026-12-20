@@ -460,6 +460,30 @@ class ReviewMentionTests(TestCase):
         _, sent = self.sends(lambda: corrected(entry, review="Never mind, again"))
         self.assertEqual(sent, [])
 
+    def test_an_entry_rewritten_in_one_gesture_tells_whoever_it_names_once_as_it_ends(self):
+        entry, _ = self.sends(
+            lambda: logged(
+                user=self.user,
+                movie=self.movie,
+                watched_date=timezone.now(),
+                review="Ask @carol@films.example",
+            )
+        )
+
+        def gesture():
+            corrected(entry, review="Ask @carol@films.example, again")
+            corrected(entry, review="Ask @carol@films.example, at last")
+
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            gesture()
+
+        [(_, target, payload)] = [call.args for call in sent.call_args_list]
+        self.assertEqual((target, payload["type"]), (CAROL, "Update"))
+        self.assertIn("at last", payload["object"]["content"])
+
     def test_a_withdrawn_review_is_withdrawn_from_whoever_it_named_once_each(self):
         # A follower stored as NeoDB spells it, named too: the fanout reaches him.
         dan = "https://films.example/users/dan"
