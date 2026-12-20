@@ -50,7 +50,7 @@ from .farewell import remember_reactor
 from .languages import labelled, language_of
 from .markup import written
 from .note_collections import note_collections
-from .notes import post_delete, tell_the_named
+from .notes import post_delete, tell_the_named, tell_who_reacted
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -542,7 +542,7 @@ def withdraw_reply(actor, reply) -> bool:
     # may differ. Our followers are a collection, not an inbox; the fanout below reaches them.
     told = [name for name in addressed_by(reply.raw) if name != actor.followers_url]
     # Said to whoever the answer was for, or the servers shown the words are not the servers told
-    # they are gone — and no others.
+    # they are gone.
     payload = post_delete(
         actor, reply.ap_id, activity_id=new_activity_id(), visibility=visibility, named=told
     )
@@ -560,7 +560,8 @@ def withdraw_reply(actor, reply) -> bool:
     )
     forget_notifications_of(reply.ap_id)
     fan_out_after_commit(withdrawal)
-    tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
+    # Those who liked, boosted or answered it keep a copy, as for a post (Mastodon does the same).
+    tell_who_reacted(withdrawal, reply.ap_id, named=told)
     return True
 
 

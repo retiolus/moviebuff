@@ -16,6 +16,7 @@ from fedi.services.replies import (
 )
 
 PEER_ACTOR_ID = "https://peer.example/users/bob"
+OTHER_ACTOR_ID = "https://other.example/users/carol"
 
 
 @override_settings(
@@ -86,15 +87,28 @@ class WithdrawReplyTests(TestCase):
         published = FediActivity.objects.get(type="Create", payload__object__id=reply.ap_id)
         self.assertIsNotNone(published.deleted_at)
 
-    def test_the_server_it_was_sent_to_is_told(self):
+    def test_the_servers_it_was_sent_to_or_answered_from_are_told(self):
         reply = self.mine()
+        answer = f"https://other.example/replies/{uuid.uuid4()}"
+        FediReply.objects.create(
+            parent_note_id=self.note_id,
+            parent_reply=reply,
+            parent_reply_ap_id=reply.ap_id,
+            depth=2,
+            ap_id=answer,
+            author_actor_id=OTHER_ACTOR_ID,
+            published=timezone.now(),
+            raw={"id": answer, "type": "Note", "attributedTo": OTHER_ACTOR_ID},
+        )
         with (
             patch("fedi.tasks.send_to_actor.delay") as sent,
             self.captureOnCommitCallbacks(execute=True),
         ):
             withdraw_reply(self.actor, reply)
-        _actor_id, target, payload = sent.call_args.args
-        self.assertEqual(target, PEER_ACTOR_ID)
+        self.assertEqual(
+            sorted(call.args[1] for call in sent.call_args_list), [OTHER_ACTOR_ID, PEER_ACTOR_ID]
+        )
+        payload = sent.call_args.args[2]
         self.assertEqual(payload["type"], "Delete")
         # A Tombstone and not a bare id: what a peer's inbox reads it as.
         self.assertEqual(payload["object"]["type"], "Tombstone")

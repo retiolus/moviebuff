@@ -324,9 +324,10 @@ def tell_who_reacted(
         {
             *FediLike.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
             *FediShare.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
-            *FediReply.objects.filter(parent_note_id=note).values_list(
-                "author_actor_id", flat=True
-            ),
+            # An answer's own answers sit in the thread it belongs to.
+            *FediReply.objects.filter(
+                models.Q(parent_note_id=note) | models.Q(parent_reply__ap_id=note)
+            ).values_list("author_actor_id", flat=True),
         }
         if note
         else set()
