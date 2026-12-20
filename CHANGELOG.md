@@ -24,6 +24,7 @@
 - A series marked watched but not seen to the end can be given up on.
 - An episode can be removed from watched on its own page.
 - Marking a series or season watched with nothing ticked asks what you watched instead of logging a viewing.
+- Saving a series keeps a season watched in full whose release date moved later.
 
 ## 0.6.3 — 2026-12-15
 

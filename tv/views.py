@@ -1035,7 +1035,8 @@ def _season_children(user, show):
                 "is_special": is_special,
                 "watched": watched,
                 "total": total,
-                "aired": released,
+                # Already watched means reachable, whatever date the catalogue says.
+                "aired": released or watched > 0,
                 "checked": fully_watched or first_mark,
             }
         )

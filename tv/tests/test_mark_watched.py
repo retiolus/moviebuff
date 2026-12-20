@@ -153,6 +153,31 @@ class MarkWatchedViewTests(TestCase):
         self.assertRedirects(response, later.get_absolute_url())
         self.assertEqual(TvWatch.objects.get(user=self.user, season=later).rating, 3.0)
 
+    @patch(
+        "connectors.tmdb_connector.TMDbConnector.get_tv_season_details",
+        side_effect=requests.ConnectionError,
+    )
+    @patch(
+        "connectors.tmdb_connector.TMDbConnector.get_tv_details",
+        side_effect=requests.ConnectionError,
+    )
+    def test_a_season_seen_in_full_stays_seen_when_its_date_moves_later(self, *_reads):
+        show = TvShow.objects.create(tmdb_id=1398, title="Moved")
+        out = datetime.date(2024, 4, 30)
+        season = TvSeason.objects.create(show=show, season_number=1, episode_count=1, air_date=out)
+        episode = TvEpisode.objects.create(season=season, episode_number=1, air_date=out)
+        set_watched(self.user, season, episodes_watched=[episode])
+        later = timezone.localdate() + datetime.timedelta(days=30)
+        TvSeason.objects.filter(pk=season.pk).update(air_date=later)
+        TvEpisode.objects.filter(pk=episode.pk).update(air_date=later)
+        url = reverse("tv_mark_watched", args=["show", show.id])
+
+        page = self.client.get(url)
+        sent = [row["value"] for row in page.context["children"] if row["checked"] and row["aired"]]
+        self.client.post(url, {"watched_date": "2026-08-13", "season": sent})
+
+        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=episode).exists())
+
     def test_unmarking_removes_the_viewing_and_its_ticks(self):
         self._mark_season([self.e1, self.e2])
         response = self.client.post(reverse("tv_unmark_watched", args=["season", self.season.id]))
