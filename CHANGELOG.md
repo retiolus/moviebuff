@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.4 — 2026-12-20
 
 ### Added
 
@@ -32,6 +32,22 @@
 - Marking a series or season watched with nothing ticked asks what you watched instead of logging a viewing.
 - Saving a series keeps a season watched in full whose release date moved later.
 - Marking a season or series watched sends its post once to each follower and mentioned account.
+
+### Upgrading
+
+From 0.6.3, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.6.4
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.6.3 — 2026-12-15
 
