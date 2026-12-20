@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 11:23+0100\n"
+"POT-Creation-Date: 2026-12-20 17:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -11913,6 +11913,14 @@ msgstr ""
 
 #: tv/views.py
 msgid "Taken off."
+msgstr ""
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate a season or an episode."
+msgstr ""
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate an episode."
 msgstr ""
 
 #: users/forms.py

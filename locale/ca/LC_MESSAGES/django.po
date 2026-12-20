@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 11:23+0100\n"
+"POT-Creation-Date: 2026-12-20 17:12+0100\n"
 "PO-Revision-Date: 2026-12-18 15:27+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -11937,6 +11937,14 @@ msgstr "Voleu treure %(label)s dels vistos?"
 #: tv/views.py
 msgid "Taken off."
 msgstr "S'ha tret."
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate a season or an episode."
+msgstr ""
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate an episode."
+msgstr ""
 
 #: users/forms.py
 msgid "Display name"

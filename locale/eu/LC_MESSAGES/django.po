@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 11:23+0100\n"
+"POT-Creation-Date: 2026-12-20 17:12+0100\n"
 "PO-Revision-Date: 2026-12-09 13:42+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -12482,6 +12482,14 @@ msgstr "Kendu %(label)s ikusitakoetatik?"
 #: tv/views.py
 msgid "Taken off."
 msgstr "Kenduta."
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate a season or an episode."
+msgstr ""
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate an episode."
+msgstr ""
 
 #: users/forms.py
 msgid "Display name"

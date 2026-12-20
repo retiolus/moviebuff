@@ -1,12 +1,15 @@
 """The watched picker writes what it is told and cleans up what it takes back."""
 
 import datetime
+from unittest.mock import patch
 
+import requests
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediActivity
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import progress_state
 from tv.services.viewings import set_watched
@@ -77,6 +80,78 @@ class MarkWatchedViewTests(TestCase):
         self.assertEqual(self._watched_episode_ids(), {self.e1.id, self.e2.id})
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=special_episode).exists())
         self.assertEqual(progress_state(self.user, self.show), "watched")
+
+    @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+    @patch("connectors.tmdb_connector.TMDbConnector.get_tv_season_details")
+    def test_clearing_every_box_offered_logs_and_posts_nothing(self, read_season):
+        fresh = TvShow.objects.create(tmdb_id=1397, title="Fresh")
+        TvSeason.objects.create(
+            show=fresh, season_number=1, episode_count=3, air_date=datetime.date(2024, 4, 30)
+        )
+        cases = (
+            ("show", self.show, "rate a season or an episode."),
+            ("season", self.season, "rate an episode."),
+            ("show", fresh, "rate a season or an episode."),
+        )
+        for level, subject, way_out in cases:
+            with self.subTest(subject=str(subject)):
+                response = self.client.post(
+                    reverse("tv_mark_watched", args=[level, subject.id]),
+                    {"watched_date": "2026-08-13", "rating": "4.0"},
+                )
+                self.assertContains(response, f"To rate only part of it, {way_out}")
+                self.assertNotContains(response, "could not be saved")
+                self.assertEqual(response.context["form"]["rating"].value(), "4.0")
+                self.assertFalse(any(row["checked"] for row in response.context["children"]))
+                self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+                self.assertFalse(FediActivity.objects.exists())
+        read_season.assert_not_called()
+
+        response = self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.id]),
+            {"watched_date": "someday", "rating": "4.0"},
+        )
+        self.assertContains(response, "Tick what you watched.")
+        self.assertIn("watched_date", response.context["form"].errors)
+        self.assertContains(response, "could not be saved")
+
+    def test_marking_a_show_with_nothing_to_offer_takes_the_member_at_their_word(self):
+        show = TvShow.objects.create(tmdb_id=1397, title="No seasons yet")
+        response = self.client.post(
+            reverse("tv_mark_watched", args=["show", show.id]), {"watched_date": "2026-08-13"}
+        )
+        self.assertRedirects(response, show.get_absolute_url())
+        self.assertTrue(TvWatch.objects.filter(user=self.user, show=show).exists())
+        self.assertEqual(progress_state(self.user, show), "watched")
+
+    @patch(
+        "connectors.tmdb_connector.TMDbConnector.get_tv_season_details",
+        side_effect=requests.ConnectionError,
+    )
+    def test_a_season_ticked_whose_episodes_cannot_be_read_is_taken_at_its_word(self, _read):
+        show = TvShow.objects.create(tmdb_id=1397, title="Unread")
+        TvSeason.objects.create(
+            show=show, season_number=1, episode_count=3, air_date=datetime.date(2024, 4, 30)
+        )
+        response = self.client.post(
+            reverse("tv_mark_watched", args=["show", show.id]),
+            {"watched_date": "2026-08-13", "season": ["1"]},
+        )
+        self.assertRedirects(response, show.get_absolute_url())
+        self.assertEqual(progress_state(self.user, show), "watched")
+
+    def test_a_season_with_nothing_out_yet_can_still_be_regraded(self):
+        later = TvSeason.objects.create(show=self.show, season_number=2, episode_count=1)
+        TvEpisode.objects.create(
+            season=later, episode_number=1, air_date=timezone.localdate() + datetime.timedelta(30)
+        )
+        set_watched(self.user, later, rating=2.0)
+        response = self.client.post(
+            reverse("tv_mark_watched", args=["season", later.id]),
+            {"watched_date": "2026-08-13", "rating": "3.0"},
+        )
+        self.assertRedirects(response, later.get_absolute_url())
+        self.assertEqual(TvWatch.objects.get(user=self.user, season=later).rating, 3.0)
 
     def test_unmarking_removes_the_viewing_and_its_ticks(self):
         self._mark_season([self.e1, self.e2])

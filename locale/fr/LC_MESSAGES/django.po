@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 11:23+0100\n"
+"POT-Creation-Date: 2026-12-20 17:12+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11911,6 +11911,14 @@ msgstr "Retirer %(label)s des vus ?"
 #: tv/views.py
 msgid "Taken off."
 msgstr "Retiré."
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate a season or an episode."
+msgstr "Cochez ce que vous avez vu. Pour n'en noter qu'une partie, notez une saison ou un épisode."
+
+#: tv/views.py
+msgid "Tick what you watched. To rate only part of it, rate an episode."
+msgstr "Cochez ce que vous avez vu. Pour n'en noter qu'une partie, notez un épisode."
 
 #: users/forms.py
 msgid "Display name"

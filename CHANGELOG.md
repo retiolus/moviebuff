@@ -23,6 +23,7 @@
 - The deployment guide says what building the Jellyfin plugin needs.
 - A series marked watched but not seen to the end can be given up on.
 - An episode can be removed from watched on its own page.
+- Marking a series or season watched with nothing ticked asks what you watched instead of logging a viewing.
 
 ## 0.6.3 — 2026-12-15
 

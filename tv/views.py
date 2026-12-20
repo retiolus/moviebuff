@@ -705,6 +705,11 @@ def tv_mark_watched(request, level, subject_id):
             logged=held is not None,
             auto_id=auto_id,
         )
+        children = mark_children(request.user, subject)
+        ticked, nothing_ticked = _boxes_sent(request, children)
+        valid_otherwise = form.is_valid()
+        if nothing_ticked:
+            form.add_error(None, _nothing_ticked_error(subject))
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
             posted = old_post_unticked(request.user, unwatched)
@@ -757,7 +762,12 @@ def tv_mark_watched(request, level, subject_id):
             ):
                 messages.warning(request, POSTED_AGAIN)
             return _back_from(request, subject)
-        messages.error(request, _("Your viewing could not be saved, please check the form."))
+        if not (nothing_ticked and valid_otherwise):
+            messages.error(request, _("Your viewing could not be saved, please check the form."))
+        # Shown again as sent: boxes re-ticked from the database would log what was cleared.
+        for row in children:
+            if row["aired"]:
+                row["checked"] = str(row["value"]) in ticked
     else:
         # A season aired since the last visit is offered; a season refreshes its own episodes.
         if isinstance(subject, TvShow) and subject.tmdb_id:
@@ -770,6 +780,7 @@ def tv_mark_watched(request, level, subject_id):
             logged=held is not None,
             auto_id=auto_id,
         )
+        children = mark_children(request.user, subject)
     return render(
         request,
         "tv/components/mark_watched_form.html" if in_dialog else "tv/mark_watched.html",
@@ -779,7 +790,7 @@ def tv_mark_watched(request, level, subject_id):
             "subject_id": subject_id,
             "subject_label": _subject_label(subject),
             "trail": _subject_trail(subject),
-            "children": mark_children(request.user, subject),
+            "children": children,
             "back_url": _subject_url(subject),
             "in_dialog": in_dialog,
         },
@@ -896,6 +907,22 @@ def tv_unmark_watched(request, level, subject_id):
 
 
 _PICKER_FIELDS = {"episode", "season", "date_order", "from"}
+
+
+def _boxes_sent(request, children):
+    """The picker's boxes sent back ticked, and whether it offered some and none came back.
+
+    Clearing every box offered says they have not seen it: there is no viewing to log.
+    """
+    ticked = set(request.POST.getlist(children[0]["field"])) if children else set()
+    offered = {str(row["value"]) for row in children if row["aired"]}
+    return ticked, bool(offered) and not (offered & ticked)
+
+
+def _nothing_ticked_error(subject):
+    if isinstance(subject, TvShow):
+        return _("Tick what you watched. To rate only part of it, rate a season or an episode.")
+    return _("Tick what you watched. To rate only part of it, rate an episode.")
 
 
 def _picked_episodes(request, subject):
