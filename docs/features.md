@@ -58,7 +58,7 @@ What goes over the wire: [federation.md](federation.md).
 
 ## App and account
 
-- Installs as an app on a phone or a computer, in English or French, light or dark.
+- Installs as an app on a phone or a computer, in English, French, Basque or Catalan, light or dark.
 - Two-step sign-in, data export with Letterboxd-ready files, and account deletion with 30 days to change your mind.
 
 ## Running a server

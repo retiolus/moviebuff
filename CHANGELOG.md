@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The interface is available in Catalan.
+
 ### Changed
 
 - Announcements show on the feed and the guest page only.

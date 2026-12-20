@@ -208,6 +208,7 @@ LANGUAGES = [
     ("en", "English"),
     ("fr", "Français"),
     ("eu", "Euskara"),
+    ("ca", "Català"),
 ]
 
 LOCALE_PATHS = [

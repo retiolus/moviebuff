@@ -69,8 +69,10 @@ class LanguageChoiceTests(TestCase):
 
         response = self.client.get(reverse("settings"), HTTP_ACCEPT_LANGUAGE="en")
 
-        self.assertContains(response, '<option value="eu">Euskara</option>', count=2, html=True)
+        for option in ('<option value="eu">Euskara</option>', '<option value="ca">Català</option>'):
+            self.assertContains(response, option, count=2, html=True)
         self.assertNotContains(response, "Basque")
+        self.assertNotContains(response, "Catalan")
 
     def test_settings_page_saves_the_language(self):
         self.client.force_login(self.user)
