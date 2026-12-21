@@ -11,8 +11,7 @@ the title in `tag` and the entry in `relatedWith`, in NeoDB's vocabulary (`Statu
 `https://moviebuff.social/ns#` and are declared in every `@context`, with Mastodon's `sensitive` and
 `Hashtag`.
 
-Specs: ActivityPub, ActivityStreams 2.0, WebFinger (RFC 7033), HTTP Signatures (draft-cavage-12, as
-Mastodon implements it), NodeInfo 2.0 and 2.1.
+Protocols, standards and FEPs: [FEDERATION.md](../FEDERATION.md).
 
 ## Endpoints
 
@@ -21,18 +20,18 @@ Every path answers HTML or JSON depending on `Accept`. JSON is served as
 
 | Path | Serves |
 | --- | --- |
-| `/.well-known/webfinger?resource=` | JRD (`application/jrd+json`). Takes `acct:name@domain` or an `https` actor URL, in any case, and answers in the member's own spelling. Every member who posts to the Fediverse is found, whether or not they show in searches and directories (`discoverable`); a member's links include the `http://ostatus.org/schema/1.0/subscribe` template. CORS open, a 404 included. |
+| `/.well-known/webfinger?resource=` | JRD (`application/jrd+json`). Takes `acct:name@domain` or an `https` actor URL, in any case, and answers in the member's own spelling. The server's own address (`https://<domain>/`) names `/actor` (FEP-d556). Every member who posts to the Fediverse is found, whether or not they show in searches and directories (`discoverable`); a member's links include the `http://ostatus.org/schema/1.0/subscribe` template. CORS open, a 404 included. |
 | `/authorize_interaction?uri=` | Mastodon's remote interaction, named in WebFinger as the `http://ostatus.org/schema/1.0/subscribe` template. Takes `acct:name@host`, `name@host` or an `https` address, and sends the member, signed in first, to the page here of that account or post, to follow or answer it. A post not held is read from its server as `/actor` and kept. |
 | `/users/<name>/remote-follow?server=` | A visitor's Follow on a profile, sent to their server's follow page with the actor's address: `ostatus_subscribe?acct=` for Pleroma, Akkoma and BookWyrm, `authorize-follow?acct=` for Misskey and its forks, `search?q=@name@host` for NeoDB, which names no follow page, `authorize_interaction?uri=` for Mastodon, MovieBuff and any server never met here. The software is what this server already knows of it, otherwise read from its NodeInfo at that moment: only when our own page sent the request (`Sec-Fetch-Site`), on that host alone, about 3 s per hop, kept a day, at most 5 servers a minute per visitor and 20 in all, and never written down; unread, it is taken for Mastodon. Our own server sends them to sign in; a server suspended here, or a name that is not a public host, brings them back to the profile. `robots.txt` keeps crawlers off it. |
 | `/.well-known/host-meta`, `/.well-known/host-meta.json` | The WebFinger address as an `lrdd` template (RFC 6415): XRD (`application/xrd+xml`), or JSON at `.json` and when `Accept` prefers it. CORS open. |
-| `/.well-known/nodeinfo` | Links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. `software.name` is `moviebuff`, `protocols` is `["activitypub", "neodb"]`. `usage.users.total` counts active accounts that are neither suspended nor awaiting erasure; `activeMonth` and `activeHalfyear` count those who used the site signed in within 30 and 180 days, noted once a day as Mastodon does; `localPosts` counts their standing posts, edited ones included and those kept to their author aside. CORS open. |
+| `/.well-known/nodeinfo` | Links to `/nodeinfo/2.1` and `/nodeinfo/2.0`, and to `/actor` as `https://www.w3.org/ns/activitystreams#Application` (FEP-2677). `software.name` is `moviebuff`, `protocols` is `["activitypub", "neodb"]`. `usage.users.total` counts active accounts that are neither suspended nor awaiting erasure; `activeMonth` and `activeHalfyear` count those who used the site signed in within 30 and 180 days, noted once a day as Mastodon does; `localPosts` counts their standing posts, edited ones included and those kept to their author aside. CORS open. |
 | `/.well-known/moviebuff` | `{"software": "moviebuff"}` |
 | `/users/<name>` | `Person` with `publicKey` (`#main-key`), `endpoints.sharedInbox`, `manuallyApprovesFollowers`, `discoverable`, `indexable`, and an `icon`: the member's picture, or for a member who chose none the MovieBuff mark, a 400×400 PNG at `/static/img/avatar-default.png` whose address does not change. Asked in another case, it and the pages under it answer `301` to the member's spelling; the inbox takes a delivery in any case, where it was sent. |
 | `/users/<name>/inbox`, `/inbox` | Personal and shared inbox (POST only) |
 | `/users/<name>/outbox` | `OrderedCollection`, newest first, pages of 10 (`?page=N`). Lists public and unlisted posts, plus followers-only ones when the GET is signed by an accepted follower. |
 | `/users/<name>/followers`, `/following` | `OrderedCollection` |
 | `/users/<name>/shelf/<state>` | Current standing as an unpaginated `OrderedCollection` of title URLs. `<state>` is `wishlist`, `progress`, `complete` or `dropped`. |
-| `/actor`, `/actor/outbox` | The instance actor: an `Application` named after the domain (`acct:<domain>@<domain>`). Its outbox is always empty. JSON only. |
+| `/actor`, `/actor/outbox` | The instance actor: an `Application` named after the domain (`acct:<domain>@<domain>`). WebFinger links it as `self` and as `https://www.w3.org/ns/activitystreams#Service`. Its outbox is always empty. JSON only. |
 | `/notes/<uuid>` | A note, standalone with its own `@context`. Its `/likes`, `/shares` and `/replies` collections sit beside it; `/replies?page=1` is the page its `replies` names as `first`. |
 | `/activities/<uuid>` | The `Create` that carried a note, serving the note as it stands; `410` once withdrawn. Also every activity kept on its own: a `Delete` written as one, an `Announce`, a `Remove`, an `Accept` or `Reject`, an actor's `Update`. |
 | `/movies/details/<id>/` | A movie's catalogue document |
