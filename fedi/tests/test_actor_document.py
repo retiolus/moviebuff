@@ -74,8 +74,8 @@ class ActorDocumentTests(TestCase):
         self.assertEqual(terms["discoverable"], "toot:discoverable")
         self.assertIn("toot", terms)
         self.assertIn("schema", terms)
-        self.assertEqual(terms["mb"], "https://example.com/ns#")
-        self.assertEqual(document["mb:software"], "moviebuff")
+        self.assertNotIn("mb", terms)
+        self.assertEqual([key for key in document if ":" in key], [])
 
     def test_the_day_the_account_opened_travels_with_it(self):
         self.assertEqual(actor_document(self.user)["published"], self.user.date_joined.isoformat())

@@ -5,7 +5,6 @@ from __future__ import annotations
 import mimetypes
 from urllib.parse import urljoin
 
-from django.conf import settings
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.html import escape
@@ -95,14 +94,13 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
     actor = actor if actor is not None else user.fediactor
     username = user.username
     actor_url = absolute_url(reverse("actor", args=[username]))
-    namespace = (settings.ACTIVITYPUB_DOMAIN.rstrip("/") or "https://example.com") + "/ns#"
 
     document = {
         "@context": [
             "https://www.w3.org/ns/activitystreams",
             # Defines publicKey/owner/publicKeyPem; a strict JSON-LD consumer drops them without it.
             "https://w3id.org/security/v1",
-            {"mb": namespace, **EXTENSION_TERMS},
+            dict(EXTENSION_TERMS),
         ],
         "id": actor_url,
         "type": "Person",
@@ -126,7 +124,6 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
             "owner": actor_url,
             "publicKeyPem": actor.public_key_pem,
         },
-        "mb:software": "moviebuff",
     }
     if profile.restriction in HIDDEN_RESTRICTIONS:
         return {
