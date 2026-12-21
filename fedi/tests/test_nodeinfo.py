@@ -43,6 +43,7 @@ REQUIRED_KEYS = {
 @override_settings(ACTIVITYPUB_ENABLED=True, ROOT_URLCONF="moviebuff.urls")
 @patch("fedi.views.running_version", lambda: Version(release="1.0.0", commits=2, commit="4802b251"))
 class NodeInfoTests(TestCase):
+    @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
     def test_wellknown(self):
         rf = RequestFactory()
         request = rf.get("/.well-known/nodeinfo")
@@ -51,12 +52,21 @@ class NodeInfoTests(TestCase):
         self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         data = json.loads(response.content)
         self.assertEqual(
-            data["links"][0]["href"],
-            "http://testserver/nodeinfo/2.1",
-        )
-        self.assertEqual(
-            data["links"][1]["href"],
-            "http://testserver/nodeinfo/2.0",
+            data["links"],
+            [
+                {
+                    "rel": "http://nodeinfo.diaspora.software/ns/schema/2.1",
+                    "href": "http://testserver/nodeinfo/2.1",
+                },
+                {
+                    "rel": "http://nodeinfo.diaspora.software/ns/schema/2.0",
+                    "href": "http://testserver/nodeinfo/2.0",
+                },
+                {
+                    "rel": "https://www.w3.org/ns/activitystreams#Application",
+                    "href": "https://example.com/actor",
+                },
+            ],
         )
 
     def test_nodeinfo(self):

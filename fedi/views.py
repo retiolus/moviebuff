@@ -1007,6 +1007,9 @@ NODEINFO_SCHEMA = "http://nodeinfo.diaspora.software/ns/schema/"
 # sibling.
 NODEINFO_SOFTWARE_NAME = "moviebuff"
 NODEINFO_HOMEPAGE = REPOSITORY
+# The server's own actor, as NodeInfo discovery (FEP-2677) and WebFinger (FEP-d556) name it.
+APPLICATION_ACTOR_REL = "https://www.w3.org/ns/activitystreams#Application"
+SERVER_ACTOR_REL = "https://www.w3.org/ns/activitystreams#Service"
 
 
 def _nodeinfo_document(version):
@@ -1060,6 +1063,7 @@ def nodeinfo_wellknown(request):
                 "rel": f"{NODEINFO_SCHEMA}2.0",
                 "href": request.build_absolute_uri(reverse("nodeinfo_2_0")),
             },
+            {"rel": APPLICATION_ACTOR_REL, "href": absolute_url(reverse("instance_actor"))},
         ]
     }
     return shared(JsonResponse(data))
@@ -1133,7 +1137,11 @@ def webfinger(request):
         if parsed.scheme != "https":
             raise Http404
         domain = parsed.hostname
-        if parsed.path.rstrip("/") == reverse("instance_actor"):
+        # The bare server address stands for its own actor (FEP-d556).
+        server_itself = parsed.path in ("", "/") and not (
+            parsed.params or parsed.query or parsed.fragment
+        )
+        if server_itself or parsed.path.rstrip("/") == reverse("instance_actor"):
             username = FediInstanceActor.username()
         else:
             match = re.match(r"^/(?:users|user)/([^/]+)/?", parsed.path)
@@ -1301,7 +1309,10 @@ def _instance_jrd(subject: str) -> JsonResponse:
     data = {
         "subject": subject,
         "aliases": [actor_url],
-        "links": [{"rel": "self", "type": "application/activity+json", "href": actor_url}],
+        "links": [
+            {"rel": rel, "type": "application/activity+json", "href": actor_url}
+            for rel in ("self", SERVER_ACTOR_REL)
+        ],
     }
     return shared(JsonResponse(data, content_type="application/jrd+json"))
 

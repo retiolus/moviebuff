@@ -131,13 +131,37 @@ class WebfingerTests(TestCase):
                 links = {link["rel"]: link.get("href") for link in data["links"]}
                 self.assertEqual(links["self"], actor)
                 self.assertEqual(links["http://webfinger.net/rel/profile-page"], profile)
+                self.assertNotIn("https://www.w3.org/ns/activitystreams#Service", links)
 
-    def test_webfinger_names_the_server_s_own_actor_whatever_the_case_asked(self):
-        response = self.client.get(
-            "/.well-known/webfinger", {"resource": "acct:EXAMPLE.com@Example.COM"}
-        )
+    def test_webfinger_names_the_server_s_own_actor_by_its_name_its_address_or_the_server_s(self):
+        actor = "https://example.com/actor"
+        for resource, subject in (
+            ("acct:EXAMPLE.com@Example.COM", "acct:example.com@example.com"),
+            ("https://example.com/actor", actor),
+            ("https://example.com/", actor),
+            ("https://Example.COM", actor),
+        ):
+            with self.subTest(resource=resource):
+                response = self.client.get("/.well-known/webfinger", {"resource": resource})
 
-        self.assertEqual(response.json()["subject"], "acct:example.com@example.com")
+                data = response.json()
+                self.assertEqual(data["subject"], subject)
+                links = {link["rel"]: link["href"] for link in data["links"]}
+                self.assertEqual(
+                    links,
+                    {"self": actor, "https://www.w3.org/ns/activitystreams#Service": actor},
+                )
+        for resource in (
+            "https://example.com/?page=1",
+            "https://example.com/#top",
+            "https://example.com/;x",
+            "http://example.com/",
+            "https://other.example/",
+        ):
+            with self.subTest(resource=resource):
+                response = self.client.get("/.well-known/webfinger", {"resource": resource})
+
+                self.assertEqual(response.status_code, 404)
 
     def test_webfinger_prefers_the_exact_name_and_refuses_a_guess_between_two(self):
         User = get_user_model()
